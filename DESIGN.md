@@ -14,9 +14,11 @@
 
 완전 오프라인 · 무API · 바닐라 JS. **의존성 0 · 빌드 스텝 0.**
 
-- **플레이**: <https://jasonleex1995.github.io/projects/nan2026/>
-- **블로그 페이지**: [`/projects/prism-wing/`](../prism-wing/) — 사이트 레이아웃 안에 iframe으로 임베드한다.
-  게임 엔진 자체는 이 폴더(`/projects/nan2026/`)에 그대로 있고, 그 경로를 바꾸면 임베드가 깨진다.
+- **플레이**: <https://jasonleex1995.github.io/prism-wing/> (GitHub Pages) · <https://prism-wing.pages.dev> (Cloudflare Pages)
+- **블로그 페이지**: <https://jasonleex1995.github.io/projects/prism-wing/> — 위 GitHub Pages 주소를 iframe 으로 띄운다.
+  블로그에 게임 사본은 없다(옛 `/projects/nan2026/` 은 GitHub Pages 로 넘겨주는 안내 페이지).
+- **이 저장소가 게임 그 자체다** — 정본 · 게이트 · 테스트 · 배포가 전부 여기 있다. `main` 에 push 하면 두 배포가 함께 갱신된다
+  (사용자 결정 2026-12-01 · 정본 §7.9.2).
 
 ## 상태
 
@@ -25,34 +27,35 @@
 | 설계 (`design/CANON.md` v1.7) | ✅ 확정 — 충돌하면 **언제나 정본이 옳다** |
 | 데이터 (`data/*.json` 11종) | ✅ 완료 — 빈칸 0 |
 | 게임 코드 (`src/` 38파일) | ✅ 완료 — 브라우저 플레이 가능 |
-| 정적 검증 (`tools/check.mjs`) | ✅ exit 0 — VIOLATION 0 · CANON 0 · AMBIGUOUS 0 · STUB 20 · SKIP 0 |
-| 단위 테스트 (`tools/test.mjs`) | ✅ 541 / 541 |
+| 정적 검증 (`tools/check.mjs`) | ✅ exit 0 — VIOLATION 0 · CANON 0 · AMBIGUOUS 0 · STUB 19 · SKIP 0 |
+| 단위 테스트 (`tools/test.mjs`) | ✅ 601 / 601 |
 | 밸런싱 시뮬 (`tools/sim.mjs`) | ✅ 동작 — 헤드리스 셀프플레이(`src/core/bot.js`) |
+| 화면 언어 (§7.9.3) | ✅ 영어(기본) · 한국어 — 옵션에서 ← → · `src/render/i18n.js` |
 
 ## 폴더 지도
 
 | 경로 | 내용 |
 |---|---|
 | [`index.html`](index.html) | 유일한 엔트리. `<script type="module" src="src/main.js">` 하나뿐 |
-| [`src/`](src/) | 게임 코드 — `core/`(순수 로직 · 무기 14종) · `render/`(draw · hud) · `main.js`(루프·입력·오디오) |
+| [`src/`](src/) | 게임 코드 — `core/`(순수 로직 · 무기 14종) · `render/`(draw · hud · i18n = 화면 문구 영어/한국어) · `main.js`(루프·입력·오디오) |
 | [`data/`](data/) | ★ **값의 유일한 거처** — rules · elements · weapons · passives · bullets · enemies · bosses · stages · meta · traits · tutorial |
 | [`design/`](design/) | [`CANON.md`](design/CANON.md) **정본 (v1.7, ~6,700행)** — 값·규칙·공식·스키마·검증 게이트의 **단일 소유자**. 설계 문서는 이것 하나뿐이다 |
-| [`tests/`](tests/) | 모듈 단위 테스트 33파일 |
-| [`tools/`](tools/) | `check.mjs`(정적 게이트 전수(S1~S66 · S33·S40·S46·S48·S52·S53 은 삭제)) · `test.mjs`(테스트 러너) · `sim.mjs`(헤드리스 밸런싱 시뮬) |
+| [`tests/`](tests/) | 모듈 단위 테스트 36파일 |
+| [`tools/`](tools/) | `check.mjs`(정적 게이트 전수(S1~S71 · S20·S33·S40·S46·S48·S52·S53 은 삭제)) · `test.mjs`(테스트 러너) · `sim.mjs`(헤드리스 밸런싱 시뮬) |
 
 ## 로컬에서 돌리기
 
 ES 모듈은 `file://`에서 동작하지 않는다. **반드시 서버로 연다.**
 
 ```bash
-cd projects/nan2026
-python3 -m http.server 8000   # http://localhost:8000/
+python3 -m http.server 8000   # 저장소 루트에서 → http://localhost:8000/
 ```
 
 - `?demo=1` — 봇이 자동으로 시연 플레이를 한다(고정 시드). 일반 플레이에는 영향 없음.
+- `?lang=ko` / `?lang=en` — 이번 방문만 그 언어로 연다(저장하지 않는다). 기본은 **영어**이고, 옵션에서 고른 언어는 저장된다(§7.9.3 · §14 `opts.lang`).
 - `?perf=1` — 끊김 기록기. 좌 패널 아래에 프레임 시간·끊김 횟수·최근 끊김이 뜨고, 끊긴 순간의 상황을 `window.__perf.hitches` 에 남긴다
   (테스터는 개발자 도구 콘솔에서 `copy(JSON.stringify(__perf.hitches))` 로 보낼 수 있다). `?demo=1&perf=1` 처럼 함께 쓸 수 있다.
-- 조작: **이동 = 방향키** · **속성 스탠스 = QWER** · **드래프트 선택 = 1/2/3** · **확정/진행 = Space 또는 Enter** · 음소거 = M · 옵션 = O.
+- 조작: **이동 = 방향키** · **속성 스탠스 = QWER** · **드래프트 선택 = 1/2/3** · **확정/진행 = Space 또는 Enter** · 음소거 = M · 옵션 = O · **언어 = 옵션 화면에서 ← →**.
   데스크톱 키보드 전용 (터치·모바일 미지원, 확정).
 
 ## 고칠 때의 절대 원칙
@@ -63,7 +66,6 @@ python3 -m http.server 8000   # http://localhost:8000/
 3. **바꾼 뒤엔 반드시 아래 둘 다 exit 0**을 확인한다.
 
 ```bash
-cd projects/nan2026
-node tools/check.mjs   # 정적 게이트 전수(S1~S66) — 데이터가 정본을 지키는지
-node tools/test.mjs    # 단위 테스트 541개 — 코드가 계약을 지키는지
+node tools/check.mjs   # 정적 게이트 전수(S1~S71) — 데이터가 정본을 지키는지
+node tools/test.mjs    # 단위 테스트 601개 — 코드가 계약을 지키는지
 ```

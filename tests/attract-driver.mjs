@@ -4,12 +4,18 @@
  *   깔고 src/main.js 를 실제로 부팅한 뒤, 시계를 손으로 돌리며 **화면에 그려진 것만** 본다(글자 · 카드 테두리 굵기 — 블랙박스, main.js 에 검사용 구멍을 내지 않는다).
  *   왜: main.js 는 브라우저 전용이라 core 테스트가 닿지 않고, 소스 조각 검사(S63)는 «endAttract 가 attract 를 안 끈다»·«끝 깃발이 안 지워진다»
  *   같은 흐름 결함은 못 보면서 따옴표·줄바꿈만 바뀌어도 깨졌다(검토).
- * usage: node tests/attract-driver.mjs <flow | small | demo | death | perf>   ·   env PRISM_META_PATCH = data/meta.json 위에 덮어쓸 JSON
+ * usage: node tests/attract-driver.mjs <flow | small | demo | death | perf | lang | lang-saved | lang-url | lang-v2 | lang-broken>
+ *   env PRISM_META_PATCH = data/meta.json 위에 덮어쓸 JSON
  *   ㊿-zl perf = `?demo&perf` 로 부팅하고, 이 판에서만 document.createElement('canvas') 를 흉내 내 패널 캐시(§9.4.1)가 실제로 돈다.
+ *   ㊿-zo lang* = 화면 언어(§7.9.3) — 기본 영어 · 옵션의 ← → · 저장(§14 opts.lang) · ?lang= · 상위 v · 막힌 저장소.
+ *     env PRISM_STORAGE = 부팅 전에 localStorage['nan2026.v1'] 에 넣어 둘 문자열 · PRISM_STORAGE_MODE=throw = 저장소 접근이 던진다(사파리 프라이빗)
+ *     env PRISM_SEARCH = location.search 를 덮어쓴다
+ *   글자 판정은 i18n 표를 거친다 — 드라이버는 문구를 박지 않는다(언어가 바뀌어도 같은 검사가 돈다).
  * 출력: 마지막 줄 = 측정값 JSON 한 줄(판정은 테스트 파일이 한다)
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { t as T, UI } from '../src/render/i18n.js';   // ㊿-zo main.js 와 같은 모듈(같은 언어 상태)을 나눠 쓴다 — T 는 «지금 언어»의 문구
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SCEN = process.argv[2] || 'flow';
@@ -90,12 +96,27 @@ globalThis.devicePixelRatio = 1;
 globalThis.addEventListener = (type, fn) => { (winListeners[type] ||= []).push(fn); };
 globalThis.document = {
   title: 'PRISM WING',
+  documentElement: { lang: 'en' },     // ㊿-zo main.js 가 <html lang> 을 고른 언어로 맞춘다
   hidden: false,
   getElementById: (id) => (id === 'game' ? canvas : fatalEl),
   ...(SCEN === 'perf' ? { createElement: (tag) => (tag === 'canvas' ? fakeLayerCanvas() : {}) } : {}),
   addEventListener: (type, fn) => { (docListeners[type] ||= []).push(fn); },
 };
-Object.defineProperty(globalThis, 'location', { value: { search: SCEN === 'demo' ? '?demo' : SCEN === 'perf' ? '?demo&perf' : '' }, configurable: true, writable: true });
+Object.defineProperty(globalThis, 'location', { value: { search: process.env.PRISM_SEARCH !== undefined ? process.env.PRISM_SEARCH
+  : SCEN === 'demo' ? '?demo' : SCEN === 'perf' ? '?demo&perf' : '' }, configurable: true, writable: true });
+// ㊿-zo localStorage 흉내 — 판마다 새 저장소(자식 프로세스 하나 = 한 판). node 26 의 전역 localStorage 는 --localstorage-file 없이는
+//   없고(접근만 해도 경고를 찍는다), 있다 해도 판 사이에 저장값이 새면 «기본 = 영어» 검사가 흔들린다. 그래서 언제나 직접 깐다.
+const store = new Map();
+if (process.env.PRISM_STORAGE !== undefined) store.set('nan2026.v1', process.env.PRISM_STORAGE);
+if (process.env.PRISM_STORAGE_MODE === 'throw') {
+  Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('SecurityError: storage is blocked'); }, configurable: true });
+} else {
+  Object.defineProperty(globalThis, 'localStorage', { value: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  }, configurable: true, writable: true });
+}
 globalThis.fetch = async (url) => {
   const p = fileURLToPath(url);
   const body = p.endsWith('/data/meta.json') ? meta : JSON.parse(readFileSync(p, 'utf8'));
@@ -114,11 +135,14 @@ const TAG = 'AUTO PLAY';                       // ㊿-x 어트랙트 표시(항�
 const BLINK = 'PRESS ANY KEY';
 const isTitle = () => has('PRISM WING') && has('[SPACE/ENTER] START');      // ㊿-z 메뉴 문구는 영어다(§7.9.1) · Enter 도 확정 키다
 const isDemo = () => has(TAG);
-const isAutoDraft = () => has('LEVEL UP') && has('데모 — 봇이 고르는 중');
-const isHumanDraft = () => has('LEVEL UP') && has('1 / 2 / 3 선택');
-const isPause = () => has('일시정지');
+//   ㊿-zo 시스템 글꼴 문구는 «지금 언어»의 i18n 표로 읽는다(기본 = 영어). 도트 문구(타이틀 · 난이도 · 데모 표시)는 두 언어에서 같다.
+const isAutoDraft = () => has('LEVEL UP') && has(T('draft.hintAuto'));
+const isHumanDraft = () => has('LEVEL UP') && has(T('draft.hint'));
+const isPause = () => has(T('pause.title'));
 const isDifficulty = () => has('TUTORIAL');
-const isSmall = () => has('창이 너무 작습니다');
+const isSmall = () => has(T('small.title'));
+const pendingDraft = () => has(T('draft.queued'));
+const head = (s) => { const i = s.indexOf('{'); return i < 0 ? s : s.slice(0, i); };   // 자리표시자 앞 — 글줄의 머리
 const cursorBorders = () => strokes.filter((s) => s.h > 300 && s.lw === 3).length;   // 드래프트 카드 테두리 중 «고른» 굵기
 function fire(map, type, extra = {}) {
   const e = { type, code: '', key: '', repeat: false, isTrusted: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, preventDefault() {}, ...extra };
@@ -154,7 +178,7 @@ async function main() {
     // ② 데모 드래프트 — 사람 안내가 안 뜨고 · 커서가 한 장에 있고 · 데모 표시가 오버레이 위에 · 체류 = draftDwellSec ÷ 배속
     //    (대기 중인 레벨업이 없는 마지막 드래프트를 8ms 프레임으로 잰다)
     let humanDraftInDemo = false;
-    const t2 = until(() => { if (isHumanDraft()) humanDraftInDemo = true; return (isAutoDraft() && !has('대기 중인 레벨업')) || !isDemo(); }, 90000);
+    const t2 = until(() => { if (isHumanDraft()) humanDraftInDemo = true; return (isAutoDraft() && !pendingDraft()) || !isDemo(); }, 90000);
     out.dwellMs = -1;
     out.tagOverDraft = false;
     out.cursorShown = false;
@@ -255,7 +279,7 @@ async function main() {
   } else if (SCEN === 'demo') {
     let tag = false; let human = false;
     const watch = () => { if (isDemo()) tag = true; if (isHumanDraft()) human = true; };
-    const t = until(() => { watch(); return isAutoDraft() && !has('대기 중인 레벨업'); }, 60000);
+    const t = until(() => { watch(); return isAutoDraft() && !pendingDraft(); }, 60000);
     out.tabTitle = globalThis.document.title;
     out.autoDraftDwellMs = -1;
     if (t >= 0) { const t0 = clock; while (isAutoDraft() && clock - t0 < 5000) frame(8); out.autoDraftDwellMs = clock - t0; }
@@ -278,11 +302,50 @@ async function main() {
     }
     out.lastHitch = P && P.hitches.length > 0 ? P.hitches[P.hitches.length - 1] : null;
     for (let i = 0; i < 40; i += 1) frame(16);                // 오버레이 글줄은 0.5초마다 새로 짓는다
-    out.perfLines = texts.filter((t) => t.startsWith('PERF ') || t.startsWith('로직 ') || t.startsWith('끊김 ') || t.startsWith('#'));
+    out.perfLines = texts.filter((t) => t.startsWith('PERF ') || t.startsWith(head(T('perf.line2'))) || t.startsWith(head(T('perf.line3'))) || t.startsWith('#'));
     out.layerCanvases = layerCanvases.length;
-    out.layerPanelText = layerTexts.includes('상성표') && layerTexts.includes('무기 슬롯');
-    out.screenPanelText = texts.includes('상성표');
+    out.layerPanelText = layerTexts.includes(T('panel.matrix')) && layerTexts.includes(T('panel.weapons'));
+    out.screenPanelText = texts.includes(T('panel.matrix'));
     out.drawImages = drawImages;
+  } else if (SCEN === 'lang' || SCEN.startsWith('lang-')) {
+    //  ㊿-zo §7.9.3 화면 언어 — 부팅 언어 → 옵션의 → (한국어로) → 저장소. lang 판은 이어서 사람 판을 열어 «플레이 화면 글자»까지 본다.
+    const stored = () => (store.has('nan2026.v1') ? store.get('nan2026.v1') : null);
+    frame(16);
+    out.bootLang = globalThis.document.documentElement.lang;
+    out.bootTitle = globalThis.document.title;
+    out.bootTitleScreen = isTitle();
+    out.storedAtBoot = stored();                                  // 부팅은 저장소를 쓰지 않는다(?lang= 도 이번 방문만)
+    press('KeyO'); frame(16);
+    out.optionsTexts = texts.slice();
+    press(B.cursor[1]); frame(16);                                 // → = 다음 언어
+    out.afterRightLang = globalThis.document.documentElement.lang;
+    out.afterRightTitle = globalThis.document.title;
+    out.storedAfterRight = stored();
+    out.optionsTextsAfter = texts.slice();
+    press(B.cursor[1]); frame(16);                                 // 끝에서 돌아온다
+    out.afterWrapLang = globalThis.document.documentElement.lang;
+    press(B.cursor[0]); frame(16);                                 // ← = 앞 언어(다시 한국어 쪽)
+    out.afterLeftLang = globalThis.document.documentElement.lang;
+    press(B.pause); frame(16);
+    out.backToTitle = isTitle();
+    if (SCEN === 'lang') {
+      //  사람 판(노말) — 배너 · 패널 · 일시정지가 한국어로 · 일시정지 위 옵션에서 영어로 되돌리면 같은 판의 패널도 영어로
+      press(B.grab);                                               // 난이도
+      press(B.grab);                                               // 노말 → 테마 배너
+      out.bannerKo = has(UI.ko['banner.stage'].replace('{n}', '1').replace('{total}', ''));
+      press(B.grab); frame(16); frame(16);                         // 배너 건너뛰기 → 플레이
+      out.playPanelKo = has(UI.ko['panel.matrix']) && has(UI.ko['panel.weapons']) && !has(UI.en['panel.matrix']);
+      out.runTitleKo = globalThis.document.title;
+      for (let i = 0; i < 60 && !isPause(); i += 1) { if (has('LEVEL UP')) press(B.draftPick[0]); else press(B.pause); }
+      out.pauseKo = has(UI.ko['pause.title']);
+      press('KeyO'); frame(16);                                    // 일시정지 위 옵션
+      press(B.cursor[0]); frame(16);                               // ← = 영어
+      out.storedAfterLeftInRun = stored();
+      press(B.pause); frame(16); frame(16);                        // 옵션 → 일시정지
+      out.pauseEn = has(UI.en['pause.title']) && !has(UI.ko['pause.title']);
+      out.panelEnAfterSwitch = has(UI.en['panel.matrix']) && has(UI.en['panel.weapons']) && !has(UI.ko['panel.matrix']);
+      out.runTitleEn = globalThis.document.title;
+    }
   } else if (SCEN === 'death') {
     frame(16);
     until(isDemo, 60000);

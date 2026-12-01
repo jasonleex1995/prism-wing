@@ -6,15 +6,21 @@
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { suite, test, assert, loadData } from '../tools/test.mjs';
+import { suite, test, assert, loadData, inLang } from '../tools/test.mjs';
 import { unknownChars } from '../src/render/dotfont.js';   // ㊿-z 화면에 찍힌 글자가 「?」로 새지 않는지
+import { t, UI, DEFAULT_LANG } from '../src/render/i18n.js';   // ㊿-zo 드라이버는 기본 언어(영어)로 부팅한다 — 기대 문구도 그 언어로 만든다
+
+/** 기본 언어(영어)의 문구 — 이 프로세스의 언어 상태와 무관하게(드라이버는 자식 프로세스라 언제나 기본 언어로 부팅한다) */
+const enT = (k, v) => inLang(DEFAULT_LANG, () => t(k, v))();
 
 const DRIVER = fileURLToPath(new URL('./attract-driver.mjs', import.meta.url));
 
-function drive(scenario, patch) {
+function drive(scenario, patch, extraEnv) {
   const env = { ...process.env };
   if (patch) env.PRISM_META_PATCH = JSON.stringify(patch);
   else delete env.PRISM_META_PATCH;
+  for (const k of ['PRISM_STORAGE', 'PRISM_STORAGE_MODE', 'PRISM_SEARCH']) delete env[k];   // ㊿-zo 바깥 환경이 판에 새지 않게
+  Object.assign(env, extraEnv || {});
   const r = spawnSync(process.execPath, [DRIVER, scenario], { encoding: 'utf8', env, timeout: 60000, maxBuffer: 1 << 24 });
   const line = (r.stdout || '').trim().split('\n').pop() || '';
   let out = null;
@@ -45,7 +51,7 @@ suite('attract/드라이버(main.js 부팅) §6.5 ㊿-s', () => {
     // ㊿-z4 사용자 「부수적인 설명들을 모두 제거해줘」 — 좌 패널은 «지금 상태»만 말한다(§5.6).
     //   표와 보스 특성 칸은 남아야 하므로, 사라진 것과 남은 것을 같이 못 박는다(둘 다 없으면 패널이 통째로 빈 것이다).
     assert.ok(o.playTexts.length > 0, '전제: 플레이 중 한 프레임의 글자를 받았다');
-    assert.ok(o.playTexts.includes('상성표') && o.playTexts.includes('보스 특성'), '좌 패널의 표와 보스 특성 칸은 남는다');
+    assert.ok(o.playTexts.includes(enT('panel.matrix')) && o.playTexts.includes(enT('panel.traits')), '좌 패널의 표와 보스 특성 칸은 남는다(기본 언어 = 영어, ㊿-zo)');
     for (const gone of ['세로 = 내 스탠스 / 가로 = 적', '적 속성 키의 오른쪽 이웃이 정답 키',
       'W(불) → E · E(물) → R · R(풀) → W', '보스를 잡으면 금색 구슬이 나온다']) {
       assert.eq(o.playTexts.includes(gone), false, `좌 패널이 「${gone}」를 설명하지 않는다`);
@@ -139,11 +145,81 @@ suite('attract/드라이버(main.js 부팅) §6.5 ㊿-s', () => {
     const h = o.lastHitch;
     assert.ok(h !== null && h.intervalMs === 90 && h.state === 'PLAY' && /^s1:/.test(h.where) && h.enemies >= 0,
       `끊김 기록에 그 순간의 상황이 붙는다 (${JSON.stringify(h)})`);
-    assert.ok(o.perfLines.some((t) => t.startsWith('PERF ')) && o.perfLines.some((t) => t.startsWith('끊김 1회')),
+    const hitch1 = enT('perf.line3', { n: 1 }).split(' · ')[0];   // ㊿-zo 「Hitches 1」(한국어 「끊김 1회」)
+    assert.ok(o.perfLines.some((t) => t.startsWith('PERF ')) && o.perfLines.some((t) => t.startsWith(hitch1)),
       `오버레이가 그려진다 (${o.perfLines.join(' | ')})`);
     assert.ok(o.perfLines.some((t) => t.startsWith('#1 ')), '최근 끊김 줄이 오버레이에 보인다');
     assert.eq(o.layerCanvases, 1, '패널 캐시 캔버스 한 장(본 캔버스와 같은 크기)');
     assert.ok(o.layerPanelText && !o.screenPanelText, '패널 글자는 캐시에 그려지고, 본 화면에는 찍힌다(drawImage)');
     assert.gt(o.drawImages, 300, `프레임마다 캐시를 찍는다 (${o.drawImages}회)`);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// §7.9.3(v1.10 ㊿-zo) 화면 언어 — 기본 영어 · 옵션의 ← → · 저장(§14 opts.lang) · ?lang= · 상위 v · 막힌 저장소
+//   사용자(2026-12-01) 「영어가 default가 되게끔」. main.js 를 실제로 부팅해 탭 제목 · <html lang> · 저장소 · 그려진 글자로 본다.
+// ─────────────────────────────────────────────────────────────────────────
+const KEY_STORE = (lang, extra) => JSON.stringify({ v: 1, opts: { lang, ...(extra || {}) } });
+let langRun = null;                                   // lang 판은 한 번만 돌리고 두 검사가 나눠 본다(자식 프로세스 한 번)
+const runLang = () => (langRun === null ? (langRun = drive('lang')) : langRun);
+
+suite('attract/드라이버 — §7.9.3 ㊿-zo 화면 언어', () => {
+  test('저장값이 없으면 영어 · 옵션에 언어 줄(ENGLISH · KOREAN) · → 로 한국어 = 탭 제목 · <html lang> · 저장 · 끝에서 돌아온다', () => {
+    const o = runLang();
+    assert.eq(o.bootLang, 'en', '부팅 = 영어(<html lang>)');
+    assert.eq(o.bootTitle, UI.en['doc.title'], '부팅 탭 제목 = 영어');
+    assert.ok(o.bootTitleScreen, '부팅 = 타이틀');
+    assert.eq(o.storedAtBoot, null, '부팅은 저장소에 아무것도 쓰지 않는다');
+    for (const want of ['LANGUAGE', 'ENGLISH', 'KOREAN', '[LEFT/RIGHT] LANGUAGE']) {
+      assert.ok(o.optionsTexts.includes(want), `옵션 화면에 「${want}」 (${o.optionsTexts.join(' | ')})`);
+    }
+    assert.eq(o.afterRightLang, 'ko', '→ = 한국어');
+    assert.eq(o.afterRightTitle, UI.ko['doc.title'], '탭 제목도 한국어');
+    assert.eq(o.storedAfterRight, KEY_STORE('ko'), `저장 = §14 단일 키 nan2026.v1 · opts.lang (${o.storedAfterRight})`);
+    assert.eq(o.afterWrapLang, 'en', '마지막 언어에서 → = 처음으로 돌아온다');
+    assert.eq(o.afterLeftLang, 'ko', '← = 앞 언어');
+    assert.ok(o.backToTitle, 'Esc = 타이틀');
+  });
+
+  test('한국어로 연 사람 판 — 배너 · 패널 · 일시정지가 한국어 · 일시정지 위 옵션에서 영어로 바꾸면 같은 판의 패널 · 일시정지 · 탭 제목이 곧바로 영어', () => {
+    const o = runLang();
+    assert.ok(o.bannerKo, '스테이지 배너 = 「스테이지 1 / N」');
+    assert.ok(o.playPanelKo, '플레이 중 패널 = 「상성표」 · 「무기 슬롯」 (영어가 섞이지 않는다)');
+    assert.ok(o.runTitleKo.startsWith(`${UI.ko['doc.title']} — `), `판의 탭 제목 = 한국어 제목 — 시드 (${o.runTitleKo})`);
+    assert.ok(o.pauseKo, '일시정지 = 「일시정지」');
+    assert.eq(o.storedAfterLeftInRun, KEY_STORE('en'), '판 중에 바꿔도 저장된다');
+    assert.ok(o.pauseEn, '옵션에서 돌아온 일시정지 = 「PAUSED」');
+    assert.ok(o.panelEnAfterSwitch, '패널도 영어로 다시 그려졌다(패널 캐시의 서명에 언어가 들어 있다)');
+    assert.eq(o.runTitleEn, o.runTitleKo.replace(UI.ko['doc.title'], UI.en['doc.title']), `탭 제목의 시드 꼬리는 그대로 · 제목만 영어 (${o.runTitleEn})`);
+  });
+
+  test('저장된 한국어로 부팅 · 영어로 바꿔도 다른 칸(opts.volume)은 지우지 않는다', () => {
+    const o = drive('lang-saved', null, { PRISM_STORAGE: KEY_STORE('ko', { volume: 0.5 }) });
+    assert.eq(o.bootLang, 'ko', '저장값 = 한국어 → 한국어로 부팅');
+    assert.eq(o.bootTitle, UI.ko['doc.title'], '탭 제목 = 한국어');
+    assert.eq(o.afterRightLang, 'en', '→ = 영어');
+    assert.eq(o.storedAfterRight, KEY_STORE('en', { volume: 0.5 }), `한 칸만 바꾼다 (${o.storedAfterRight})`);
+  });
+
+  test('?lang=ko 는 저장값을 이긴다 — 그리고 저장하지 않는다(이번 방문만)', () => {
+    const preset = KEY_STORE('en');
+    const o = drive('lang-url', null, { PRISM_STORAGE: preset, PRISM_SEARCH: '?lang=ko' });
+    assert.eq(o.bootLang, 'ko', 'URL = 한국어 → 한국어로 부팅');
+    assert.eq(o.storedAtBoot, preset, 'URL 언어는 저장소에 쓰지 않는다');
+  });
+
+  test('상위 v 의 저장값은 읽지도 덮어쓰지도 않는다 (§14 멀티탭 안전) — 영어로 시작해도 바꾸기는 된다(메모리)', () => {
+    const preset = JSON.stringify({ v: 2, opts: { lang: 'ko' }, future: true });
+    const o = drive('lang-v2', null, { PRISM_STORAGE: preset });
+    assert.eq(o.bootLang, 'en', 'v 불일치 = 저장값 없음 → 영어');
+    assert.eq(o.afterRightLang, 'ko', '바꾸기는 된다');
+    assert.eq(o.storedAfterRight, preset, '상위 v 데이터는 그대로');
+  });
+
+  test('저장소가 막혀 있어도(접근이 던진다) 영어로 시작하고 언어를 바꿀 수 있다 — 프레임 오류 0', () => {
+    const o = drive('lang-broken', null, { PRISM_STORAGE_MODE: 'throw' });
+    assert.eq(o.bootLang, 'en', '저장소 없음 → 영어');
+    assert.eq(o.afterRightLang, 'ko', '메모리로 바꾼다');
+    assert.eq(o.storedAfterRight, null, '쓸 곳이 없다 — 조용히 넘어간다(§14 메모리 폴백)');
   });
 });

@@ -12,7 +12,8 @@
  * 커버: 한 판(잡몹 → 중간보스 → 위기 → 보스 인트로 → 보스)의 전 프레임 + 결정 화면 4종.
  */
 
-import { suite, test, assert, loadData } from '../tools/test.mjs';
+import { suite, test, assert, loadData, inLang } from '../tools/test.mjs';   // ㊿-zo inLang — 한국어 원문 문구를 보는 검사는 한국어로 그린다
+import { LANGS, CONTENT_EN } from '../src/render/i18n.js';
 import { createWorld, giveWeapon, levelUpWeapon } from '../src/core/state.js';
 import { step, makeInput, TICK_DT } from '../src/core/step.js';
 import { weapons } from '../src/core/weapons/index.js';
@@ -197,6 +198,11 @@ suite('render · §11.1 ㊴ 카드 줄바꿈 — 어떤 문장도 카드를 넘�
     for (const w of d.weapons.weapons) { strings.push(w.desc, w.name, w.evolution.desc, w.evolution.name); }
     for (const t of d.traits.traits) strings.push(t.desc, t.name);
     for (const st of d.tutorial.steps) strings.push(...st.lines);   // ㊿-q 검토: 필드는 title·lines 다(body·hint 는 없어 undefined 를 검사하고 있었다). 제목은 줄바꿈 없이 그려지므로(hud.drawTutorial) 줄만 본다
+    //   ㊿-zo 영어 번역도 같은 카드에 실린다 — 영어는 공백이 많아 잘 쪼개지지만, 하이픈 낀 긴 낱말도 폭 안에 들어가야 한다
+    const E = CONTENT_EN;
+    for (const id of Object.keys(E.weapons)) { const r = E.weapons[id]; strings.push(r.name, r.desc, r.evo.name, r.evo.desc); }
+    for (const g of ['passives', 'traits']) for (const id of Object.keys(E[g])) strings.push(E[g][id].name, E[g][id].desc);
+    for (const id of Object.keys(E.tutorial)) strings.push(...E.tutorial[id].lines);
     let n = 0;
     for (const s of strings) {
       for (const l of wrapLines(measure, s, maxW)) {
@@ -204,7 +210,7 @@ suite('render · §11.1 ㊴ 카드 줄바꿈 — 어떤 문장도 카드를 넘�
         n += 1;
       }
     }
-    assert.gt(n, 60, `검사한 줄 ${n} (vacuous 아님)`);
+    assert.gt(n, 120, `검사한 줄 ${n} (vacuous 아님 — 한국어 원문 + 영어 번역)`);
   });
 
   test('한 글자가 폭보다 넓어도 무한 루프에 빠지지 않는다 (극단)', () => {
@@ -241,7 +247,7 @@ suite('render · §11.1 ㊸ 패시브 카드의 «내 무기» 줄', () => {
     assert.eq(passiveAffectsSlot(w, slot, 'durationMul'), false, '수명 키가 없으면 장기 배터리 무효');
   });
 
-  test('무기 분류 패시브는 «내가 든 무기 중 듣는 것»만 센다', () => {
+  test('무기 분류 패시브는 «내가 든 무기 중 듣는 것»만 센다', inLang('ko', () => {
     const w = mkRun(6);
     for (const s of w.slots) { s.weaponId = null; s.family = ''; }
     giveW(w, 'lance');                                   // 빔 하나만 든다
@@ -251,7 +257,7 @@ suite('render · §11.1 ㊸ 패시브 카드의 «내 무기» 줄', () => {
     const bullet = passiveWeaponLine(w, 'autoload');     // 탄 발사 수
     assert.eq(bullet.hit.length, 0, '탄 무기가 없다');
     assert.eq(bullet.text, '지금 내 무기엔 효과 없음', bullet.text);
-  });
+  }));
 });
 
 suite('render/무기 행 배치 §9.5 (v1.10 ㊿-d)', () => {
@@ -372,7 +378,7 @@ suite('render — ㊿-q 회귀 (방패 링 · 진화 카드)', () => {
     assert.gt(run(wo, 30).ringFrames, 0, '진화 오빗(이지스)에는 링이 그려진다');
   });
 
-  test('진화 카드는 좌표 배열 파라미터를 숫자 줄로 찍지 않는다 (「잔상 자리 0,44」 회귀)', () => {
+  test('진화 카드는 좌표 배열 파라미터를 숫자 줄로 찍지 않는다 (「잔상 자리 0,44」 회귀)', inLang('ko', () => {
     const d = loadData();
     const pal = resolvePalette(d.rules);
     const w = createWorld({ data: d, seed: 3, weapons, hooks: { enemies, emitters, run: tickRun, boss: bossHook }, startWeaponId: 'forward' });
@@ -391,7 +397,7 @@ suite('render — ㊿-q 회귀 (방패 링 · 진화 카드)', () => {
         assert.eq(rec.texts.some((t) => t.includes(String(v))), false, `${def.id}.${k}: 「${String(v)}」가 카드에 찍히지 않는다`);
       }
     }
-  });
+  }));
 });
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -441,7 +447,7 @@ suite('render — ㊿-r 진화 카드', () => {
     category: 'weaponLevel', key: `weaponLevel:${def.id}`, slot: si, weaponId: def.id, from, to: from + 1, isEvolution, weight: 1,
   });
 
-  test('진화 카드 = 칩 「…진화」 · 진화 이름 · 소제목 「Lv.N 레벨업」(진화 레벨) 아래 그 레벨 칸의 «이전 → 이후» — 14개 무기 전부 (㊿-zm Lv5 · 옛 Lv8)', () => {
+  test('진화 카드 = 칩 「…진화」 · 진화 이름 · 소제목 「Lv.N 레벨업」(진화 레벨) 아래 그 레벨 칸의 «이전 → 이후» — 14개 무기 전부 (㊿-zm Lv5 · 옛 Lv8)', inLang('ko', () => {
     // ★ 2차 검토: «이후» 값만 보면 «이전» 을 한 칸 잘못 읽어도(연사 3 → 3), 조준 방식이 원문(randomInArena)으로 떠도 통과했다.
     const n = (v) => (typeof v !== 'number' ? String(v) : Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
     const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -475,9 +481,9 @@ suite('render — ㊿-r 진화 카드', () => {
     const plain = drawOne(w, levelCard(drone, di, 1, false)).texts.map((r) => r.t);   // ㊿-zm Lv1→2 = 위성 2기 + 배치(옛 Lv3 칸)
     assert.eq(plain.includes('Lv.2 레벨업'), false, '일반 레벨업 카드에는 소제목이 없다');
     assert.ok(plain.some((t) => t.endsWith('변경')), '일반 레벨업 카드는 좌표 배열을 「배치 변경」으로 보인다');
-  });
+  }));
 
-  test('진화 뒤 레벨업(㊿-zm Lv6 · 옛 Lv9·10) 카드는 진화 이름으로 말한다 — 「오버드라이브 Lv.6」', () => {
+  test('진화 뒤 레벨업(㊿-zm Lv6 · 옛 Lv9·10) 카드는 진화 이름으로 말한다 — 「오버드라이브 Lv.6」', inLang('ko', () => {
     const w = mkW();
     const def = w.data.weapons.weapons.find((x) => x.id === 'forward');
     const si = w.slots.findIndex((s) => s.weaponId === 'forward');
@@ -489,9 +495,10 @@ suite('render — ㊿-r 진화 카드', () => {
     assert.ok(texts.includes(def.evolution.desc), '효과 줄 = 진화체의 설명');
     assert.ok(texts.includes(`Lv.${E}/${M} → ${E + 1}/${M}`), `맨 아래 줄 = 「Lv.${E}/${M} → ${E + 1}/${M}」`);
     assert.eq(texts.some((t) => t.includes('진화 ·')), false, '맨 아래 줄에 「… 진화 ·」가 없다 — 진화 카드의 줄과 같으면 «두 번째 진화»로 읽힌다');
-  });
+  }));
 
-  test('모든 무기의 진화 카드 · 진화 뒤 최대 레벨 카드가 세로로 넘치지 않는다 (줄이 늘어도 상자 바닥 안)', () => {
+  //   ㊿-zo 언어마다 — 영어는 같은 뜻이 줄을 더 먹는다(진화 카드가 가장 길다)
+  for (const lang of LANGS) test(`모든 무기의 진화 카드 · 진화 뒤 최대 레벨 카드가 세로로 넘치지 않는다 (줄이 늘어도 상자 바닥 안) — ${lang}`, inLang(lang, () => {
     let checked = 0;
     for (const def of loadData().weapons.weapons) {
       for (const evo of [true, false]) {
@@ -504,12 +511,12 @@ suite('render — ㊿-r 진화 카드', () => {
         assert.ok(box !== undefined, `${def.id}: 카드 상자를 찾았다`);
         const inside = rec.texts.filter((r) => r.x >= box.x && r.x <= box.x + box.w && r.y >= box.y);
         const bottom = Math.max(...inside.map((r) => r.y + r.px / 2));
-        assert.lte(bottom, box.y + box.h - 6, `${def.id} ${evo ? '진화' : `Lv.${WEAPON_MAX_LEVEL}`} 카드: 마지막 줄 바닥 ${bottom.toFixed(0)} ≤ 상자 ${box.y + box.h - 6}`);
+        assert.lte(bottom, box.y + box.h - 6, `[${lang}] ${def.id} ${evo ? '진화' : `Lv.${WEAPON_MAX_LEVEL}`} 카드: 마지막 줄 바닥 ${bottom.toFixed(0)} ≤ 상자 ${box.y + box.h - 6}`);
         checked += 1;
       }
     }
     assert.gt(checked, 20, `검사한 카드 ${checked}장 (vacuous 아님)`);
-  });
+  }));
 });
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -549,7 +556,7 @@ suite('render — ㊿-s 진화 카드 테두리', () => {
     };
   };
 
-  test('진화 카드 = 칩·윗줄·테두리가 보라(고르지 않아도) · 일반 카드엔 보라가 없다 · 굵기는 «선택»만 말한다', () => {
+  test('진화 카드 = 칩·윗줄·테두리가 보라(고르지 않아도) · 일반 카드엔 보라가 없다 · 굵기는 «선택»만 말한다', inLang('ko', () => {
     const V = resolvePalette(loadData().rules).hud.evolution;
     const pal = resolvePalette(loadData().rules);
     assert.eq(typeof V, 'string', '전제: 팔레트에 진화 색이 있다');
@@ -571,9 +578,9 @@ suite('render — ㊿-s 진화 카드 테두리', () => {
     assert.gt(cards.evoSel.border.lw, cards.evo.border.lw, '진화 카드: 고르면 더 굵다');
     assert.eq(cards.evo.border.lw, cards.plain.border.lw, '고르지 않은 굵기는 진화·일반이 같다');
     assert.eq(cards.evoSel.border.lw, cards.plainSel.border.lw, '고른 굵기는 진화·일반이 같다');
-  });
+  }));
 
-  test('진화 색은 다른 색 채널과 같지 않고, 흑백(mono)에서는 무채색 — 그때도 칩 글자 「…진화」가 종류를 말한다', () => {
+  test('진화 색은 다른 색 채널과 같지 않고, 흑백(mono)에서는 무채색 — 그때도 칩 글자 「…진화」가 종류를 말한다', inLang('ko', () => {
     const d = loadData();
     const pal = resolvePalette(d.rules);
     const others = [pal.hud.accent, pal.status.band, pal.threat.enemyBullet, pal.threat.telegraph, pal.pickup.trait, pal.pickup.xp,
@@ -584,7 +591,7 @@ suite('render — ㊿-s 진화 카드 테두리', () => {
     assert.ok(m !== null && m[1].toLowerCase() === m[2].toLowerCase() && m[2].toLowerCase() === m[3].toLowerCase(), `mono 에서 진화 색 = 무채색 (${mono.hud.evolution})`);
     const evoMono = drawCard(true, false, mono);
     assert.ok(evoMono.chip !== undefined && /진화$/.test(evoMono.chip.t), 'mono 에서도 칩 글자가 「…진화」');
-  });
+  }));
 });
 
 suite('render — ㊿-s 카드 단위 · 데모 드래프트 안내', () => {
@@ -602,7 +609,7 @@ suite('render — ㊿-s 카드 단위 · 데모 드래프트 안내', () => {
     return rec.texts.map((r) => r.t);
   };
 
-  test('각도/초 키(*DegSec)는 «°/초» — 「공전 속도 90초 → 105초」처럼 느려지는 것으로 읽히지 않는다', () => {
+  test('각도/초 키(*DegSec)는 «°/초» — 「공전 속도 90초 → 105초」처럼 느려지는 것으로 읽히지 않는다', inLang('ko', () => {
     const w = mkDraftWorld();
     const oi = giveWeapon(w, 'orbit');
     const def = loadData().weapons.weapons.find((x) => x.id === 'orbit');
@@ -612,9 +619,9 @@ suite('render — ㊿-s 카드 단위 · 데모 드래프트 안내', () => {
     const want = `공전 속도 ${def.base.angularSpeedDegSec}°/초 → ${after}°/초`;
     assert.ok(texts.includes(want), `오빗 Lv2 카드 = 「${want}」 (${texts.filter((t) => t.includes('공전')).join(' | ')})`);
     assert.eq(texts.some((t) => t.includes('공전') && /\d초/.test(t)), false, '공전 속도 줄에 «초» 단위(각도 없이)가 붙지 않는다');
-  });
+  }));
 
-  test('데모·어트랙트 드래프트(draft.auto)는 «1 / 2 / 3 선택» 대신 «봇이 고르는 중» — 사람 드래프트는 그대로', () => {
+  test('데모·어트랙트 드래프트(draft.auto)는 «1 / 2 / 3 선택» 대신 «봇이 고르는 중» — 사람 드래프트는 그대로', inLang('ko', () => {
     const w = mkDraftWorld();
     const fi = w.slots.findIndex((s) => s.weaponId === 'forward');
     const card = { category: 'weaponLevel', key: 'weaponLevel:forward', slot: fi, weaponId: 'forward', from: 1, to: 2, isEvolution: false, weight: 1 };
@@ -623,7 +630,7 @@ suite('render — ㊿-s 카드 단위 · 데모 드래프트 안내', () => {
     assert.ok(human.some((t) => t.includes('1 / 2 / 3 선택')), '사람 드래프트 = 「1 / 2 / 3 선택」 안내');
     assert.eq(auto.some((t) => t.includes('선택') || t.includes('확정')), false, '데모 드래프트엔 «선택»·«확정» 안내가 없다 — 그 말대로 누르면 데모에서 튕겨 나간다');
     assert.ok(auto.some((t) => t.includes('봇이 고르는 중')), '데모 드래프트 = 「데모 — 봇이 고르는 중」');
-  });
+  }));
 });
 
 suite('render — ㊿-u 결과 화면의 클리어 시간', () => {
@@ -637,7 +644,7 @@ suite('render — ㊿-u 결과 화면의 클리어 시간', () => {
     return rec.texts.map((r) => r.t);
   };
 
-  test('클리어하면 「클리어!」 아래에 「클리어 시간 m:ss」 — 사망한 판에는 없다', () => {
+  test('클리어하면 「클리어!」 아래에 「클리어 시간 m:ss」 — 사망한 판에는 없다', inLang('ko', () => {
     const d = loadData();
     assert.eq(d.meta.difficulty.normal.speed, 1, '전제: 노멀 배속 1');
     const win = results(true, 43554);                // 43,554틱 = 725.9초
@@ -651,7 +658,7 @@ suite('render — ㊿-u 결과 화면의 클리어 시간', () => {
     const lose = results(false, 43554);
     assert.ok(lose.includes('GAME OVER'), '전제: 사망 화면');
     assert.eq(lose.some((t) => t.includes('클리어 시간')), false, '사망한 판에는 클리어 시간이 없다');
-  });
+  }));
 
   test('clockText — 분:초 · 1시간 넘으면 시:분:초 · 음수·소수는 안전하게', () => {
     assert.eq(clockText(0), '0:00', '0초');

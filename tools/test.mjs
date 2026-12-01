@@ -54,6 +54,19 @@ export const assert = {
 };
 function fmt(v) { try { return typeof v === 'object' ? JSON.stringify(v) : String(v); } catch { return String(v); } }
 
+// ── 화면 언어 (§7.9.3 · v1.10 ㊿-zo) ────────────────────────────────────
+//   언어는 i18n 모듈이 하나 들고 있고, 테스트 파일은 전부 같은 모듈을 나눠 쓴다(한 프로세스).
+//   그래서 언어를 바꾸는 검사는 반드시 «되돌린다» — 다음 검사가 기본(영어)에서 시작하게.
+//   사용: test('…', inLang('ko', () => { … }))  — 한국어 원문 문구를 보는 검사
+import { setLang, getLang } from '../src/render/i18n.js';
+export function inLang(lang, fn) {
+  return () => {
+    const prev = getLang();
+    setLang(lang);
+    try { return fn(); } finally { setLang(prev); }
+  };
+}
+
 // ── 데이터 로딩 (core 규약: 검증된 객체를 주입) ─────────────────────────
 import { validate, MANIFEST } from '../src/core/schema.mjs';
 let _data = null;

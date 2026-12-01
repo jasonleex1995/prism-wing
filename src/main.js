@@ -33,11 +33,81 @@ import { bossHook } from './core/boss.js';
 import { initRun, tickRun, advanceStage, applyStageClearHeal, stageEntry, PHASE, attractOver } from './core/stage.js';
 import { tally } from './core/score.js';
 import { seedHex } from './core/rng.js';
-import { dotText, dotLogo, dotScale } from './render/dotfont.js';   // §7.9.1(v1.10 ㊿-z) 도트 폰트
+import { dotText, dotLogo, dotScale, dotWidth } from './render/dotfont.js';   // §7.9.1(v1.10 ㊿-z) 도트 폰트
 import { resolvePalette, drawWorld, drawBackground, makeInterp, captureInterp, makeFx, updateFx, rgba } from './render/draw.js';
 import { drawPanelsCached, makePanelCache, drawDraft, drawResults, drawTutorial } from './render/hud.js';
 import { sectionOf } from './core/terrain.js';   // ㊿-zl ?perf — 끊긴 순간의 구간 이름(읽기 전용 질의)
 import { makeTutorialState, tickTutorial, tutorialStep } from './core/tutorial.js';   // §6.7 ㊴·㊻
+import { t, getLang, setLang, normalizeLang, nextLang, stageName, DEFAULT_LANG, LANGS } from './render/i18n.js';   // §7.9.3(v1.10 ㊿-zo) 언어
+
+// ---------------------------------------------------------------------------
+// §14 localStorage — 단일 키 · 접두사 필수(GitHub Pages 의 /prism-wing/ 은 블로그와 같은 origin 이다 · 키 이름 nan2026 은 옛 폴더 이름에서 왔다 — 그대로 둔다). ★ v1.10 ㊿-zo: 처음으로 실제로 읽고 쓰는 칸 = `opts.lang`.
+//   읽기·쓰기 모두 try/catch — 사파리 프라이빗 · 막힌 저장소 · 파싱 실패 · v 불일치는 «저장값 없음»으로 조용히 시작한다(§14).
+//   쓰기는 다른 칸을 지우지 않는다(읽고 → 한 칸만 바꾸고 → 쓴다) · 상위 v 데이터는 덮어쓰지 않는다(멀티탭 안전).
+// ---------------------------------------------------------------------------
+const STORE_KEY = 'nan2026.v1';
+const STORE_V = 1;
+
+function storage() {
+  try { return globalThis.localStorage || null; } catch (e) { return null; }   // 접근만으로 던지는 브라우저가 있다
+}
+function readStore() {
+  try {
+    const ls = storage();
+    if (ls === null) return null;
+    const raw = ls.getItem(STORE_KEY);
+    if (raw === null) return null;
+    const o = JSON.parse(raw);
+    return (o !== null && typeof o === 'object' && o.v === STORE_V) ? o : null;
+  } catch (e) { return null; }
+}
+function writeOpt(key, value) {
+  try {
+    const ls = storage();
+    if (ls === null) return;
+    let o = null;
+    try { const raw = ls.getItem(STORE_KEY); o = raw === null ? null : JSON.parse(raw); } catch (e) { o = null; }
+    if (o !== null && typeof o === 'object' && typeof o.v === 'number' && o.v > STORE_V) return;   // 상위 v 는 건드리지 않는다
+    if (o === null || typeof o !== 'object' || o.v !== STORE_V) o = { v: STORE_V };              // v 불일치 = 조용히 초기화
+    if (o.opts === null || typeof o.opts !== 'object' || Array.isArray(o.opts)) o.opts = {};
+    o.opts[key] = value;
+    ls.setItem(STORE_KEY, JSON.stringify(o));
+  } catch (e) { /* §14 쓰기 실패 = 메모리 폴백 — 게임은 그대로 간다 */ }
+}
+
+/**
+ * §7.9.3(㊿-zo) 시작 언어 — URL `?lang=` 이 이기고(이번 방문만 · 저장하지 않는다), 없으면 저장된 `opts.lang`, 그것도 없으면 **영어**.
+ *   브라우저 언어(navigator.language)는 보지 않는다 — 사용자 결정 「영어가 default가 되게끔」.
+ */
+function initialLang() {
+  let q = null;
+  try { q = normalizeLang(new URLSearchParams(location.search).get('lang')); } catch (e) { q = null; }
+  if (q !== null) return q;
+  const st = readStore();
+  const saved = st !== null && st.opts !== null && typeof st.opts === 'object' ? normalizeLang(st.opts.lang) : null;
+  return saved !== null ? saved : DEFAULT_LANG;
+}
+
+// §7.9.3(㊿-zo) 탭 제목 · <html lang> 은 언어를 따른다. 꼬리(시드 · 튜토리얼)는 «만드는 함수»로 들고 있다가
+//   언어가 바뀌면(일시정지 → 옵션) 다시 만든다 — 꼬리를 문자열로 굳히면 튜토리얼 탭 제목만 옛 언어로 남는다.
+let titleTail = null;                          // null | () => string
+function applyTitle() {
+  try {
+    const tail = titleTail === null ? '' : titleTail();
+    document.title = tail === '' ? t('doc.title') : `${t('doc.title')} — ${tail}`;
+  } catch (e) { /* 탭 제목은 게임을 막지 않는다 */ }
+}
+function setTitleTail(fn) { titleTail = fn; applyTitle(); }
+function applyDocLang() {
+  try { if (document.documentElement) document.documentElement.lang = getLang(); } catch (e) { /* 문서가 없는 환경(헤드리스) */ }
+  applyTitle();
+}
+/** §7.9.3(㊿-zo) 옵션 화면의 ← → — 언어를 바꾸고 저장한다(§14 `opts.lang`). 화면은 다음 그리기부터 새 언어다(패널 캐시는 언어를 서명에 넣는다). */
+function changeLang(dir) {
+  setLang(nextLang(dir));
+  writeOpt('lang', getLang());
+  applyDocLang();
+}
 
 // ---------------------------------------------------------------------------
 // 에러 화면 (§9.3 — 로드 실패는 조용히 지나가지 않는다)
@@ -255,22 +325,23 @@ function makePerf() {
       if (linesAt >= 0 && now - linesAt < 500) return lines;
       linesAt = now;
       const m = Math.min(n, PERF_WINDOW);
-      if (m === 0) { lines = ['PERF — 측정 중']; return lines; }
+      if (m === 0) { lines = [t('perf.measuring')]; return lines; }
       for (let k = 0; k < m; k += 1) sortBuf[k] = iv[k];
       const s = sortBuf.subarray(0, m).sort();
       const q = (f) => s[Math.min(m - 1, Math.floor(m * f))];
       let sa = 0; let sm = 0; let ra = 0; let rm = 0;
       for (let k = 0; k < m; k += 1) { sa += st[k]; ra += rd[k]; if (st[k] > sm) sm = st[k]; if (rd[k] > rm) rm = rd[k]; }
       const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
-      //   좌 패널 폭(350) 안에 들게 짧게 쓴다 — 간격 = 프레임 사이 시간, 로직 = 시뮬 스텝, 그리기 = 렌더(모두 ms)
+      //   좌 패널 폭(350) 안에 들게 짧게 쓴다 — 간격 = 프레임 사이 시간, 로직 = 시뮬 스텝, 그리기 = 렌더(모두 ms) · ㊿-zo 문구는 i18n
       lines = [
-        `PERF ${Math.round(1000 / q(0.5))}fps · p50 ${f1(q(0.5))} · p95 ${f1(q(0.95))} · 최대 ${f1(s[m - 1])}ms`,
-        `로직 ${f1(sa / m)}(최대 ${f1(sm)}) · 그리기 ${f1(ra / m)}(최대 ${f1(rm)}) ms`,
-        `끊김 ${p.hitchCount}회 · 적 ${world.enemies.live} · 탄 ${world.enemyBullets.live}/${world.playerBullets.live} · 구슬 ${world.pickups.live}`,
+        t('perf.line1', { fps: Math.round(1000 / q(0.5)), p50: f1(q(0.5)), p95: f1(q(0.95)), max: f1(s[m - 1]) }),
+        t('perf.line2', { la: f1(sa / m), lm: f1(sm), ra: f1(ra / m), rm: f1(rm) }),
+        t('perf.line3', { n: p.hitchCount, e: world.enemies.live, eb: world.enemyBullets.live, pb: world.playerBullets.live, o: world.pickups.live }),
       ];
       for (let k = Math.max(0, hitches.length - 3); k < hitches.length; k += 1) {
         const h = hitches[k];
-        lines.push(`#${h.n} ${h.where} ${h.intervalMs}ms 로직${h.stepMs} 그리기${h.renderMs}${h.heapDropMB >= 1 ? ` GC−${h.heapDropMB}MB` : ''}`);
+        lines.push(t('perf.hitch', { n: h.n, where: h.where, ms: h.intervalMs, st: h.stepMs, rd: h.renderMs,
+          gc: h.heapDropMB >= 1 ? ` GC−${h.heapDropMB}MB` : '' }));
       }
       return lines;
     },
@@ -515,6 +586,8 @@ const audioPrev = { level: 1, hp: 0, stance: '', bossPhase: 0 };
 // 부트
 // ---------------------------------------------------------------------------
 async function boot() {
+  setLang(initialLang());                     // §7.9.3(㊿-zo) 첫 프레임보다 먼저 — 한 프레임이라도 다른 언어가 비치지 않게
+  applyDocLang();
   const data = await loadData();
   const rules = data.rules;
   const view = rules.view;
@@ -593,7 +666,6 @@ async function boot() {
       audio.bgmStart();
     });
   }
-  const baseTitle = document.title;
 
   // §9.1 — enemies.js · emitters.js 의 합성 계약을 정본이 인쇄하지 않았다 → state.js 가 주입으로 뒀다.
   //   적 스포너/이동 훅 + 적-공격 훅 + 런 디렉터 + 보스 훅을 주입한다.
@@ -626,7 +698,7 @@ async function boot() {
     initRun(world);
     interp = makeInterp(world);
     fx = makeFx(world);
-    document.title = `${baseTitle} — ${seedHex(seed)}`;
+    setTitleTail(() => seedHex(seed));       // 탭 제목 = 「제목 — 시드」(재현용)
     enterBanner();                           // 스테이지 1 테마 배너 → PLAY
   }
 
@@ -645,7 +717,7 @@ async function boot() {
     world.tut = makeTutorialState();
     interp = makeInterp(world);
     fx = makeFx(world);
-    document.title = `${baseTitle} — 튜토리얼`;
+    setTitleTail(() => t('doc.tutorial'));
     enter('PLAY');
     last = performance.now(); acc = 0;
   }
@@ -665,17 +737,17 @@ async function boot() {
     } catch (err) {
       attract = false;                             // 반쯤 만든 데모를 남기지 않는다 — 타이틀은 계속 그려진다(㊳ «멈추지 않는다»)
       enter('TITLE');
-      document.title = baseTitle;                  // 검토: 실패한 판의 시드가 탭 제목에 남았다
+      setTitleTail(null);                          // 검토: 실패한 판의 시드가 탭 제목에 남았다
       throw err;                                   // 조용히는 아니다 — frame() 이 기록하고 «렌더 오류» 배지를 띄운다
     }
-    document.title = baseTitle;                    // 탭 제목에 시드를 띄우지 않는다 — 사람의 판이 아니다
+    setTitleTail(null);                            // 탭 제목에 시드를 띄우지 않는다 — 사람의 판이 아니다
   }
   /** 어트랙트 종료 — 결과 화면 없이 타이틀로(다시 attractIdleSec 뒤에 새 판). enter('TITLE') 이 world 를 비운다. */
   function endAttract() {
     attract = false;
     attractExit = false;
     enter('TITLE');
-    document.title = baseTitle;
+    setTitleTail(null);
   }
 
   let state = 'TITLE';   // TITLE | DIFFICULTY | OPTIONS | THEME_BANNER | PLAY | DRAFT | PAUSE | RESULTS | TOO_SMALL  (v1.5: SHOP·DEATH 폐지)
@@ -764,13 +836,15 @@ async function boot() {
 
   // ★ v1.5 — 상점 입력(tickShop)은 폐지됐다: 경제 제거.
 
-  function tickDraft(confirmE) {
+  //   ㊿-zo ← → 의 엣지는 프레임 머리에서 한 번만 소비해 넘겨받는다 — 옵션 화면(언어)도 같은 두 키를 읽게 되면서,
+  //   여기서 edge.pressed 를 또 부르면 같은 프레임의 두 번째 호출이 언제나 false 가 된다(엣지는 «부를 때» 소비된다).
+  function tickDraft(confirmE, leftE, rightE) {
     const b = rules.input.bindings;
     for (let i = 0; i < b.draftPick.length; i += 1) {
       if (edge.pressed(b.draftPick[i]) && i < draft.cards.length) { pick(i); return; }
     }
-    if (edge.pressed(b.cursor[0])) cursor = (cursor + draft.cards.length - 1) % draft.cards.length;
-    if (edge.pressed(b.cursor[1])) cursor = (cursor + 1) % draft.cards.length;
+    if (leftE) cursor = (cursor + draft.cards.length - 1) % draft.cards.length;
+    if (rightE) cursor = (cursor + 1) % draft.cards.length;
     if (confirmE) { pick(cursor); return; }             // ★ 상단에서 소비한 Enter 를 넘겨받는다
     // §5.2 — Escape 는 무시한다 (드래프트는 스킵 불가, 리롤 폐지). Q W E R 는 죽은 키(Space/Enter 는 확정으로 통일)
   }
@@ -867,6 +941,8 @@ async function boot() {
     const optionsEdge = edge.pressed(rules.input.bindings.options);  // O
     const upEdge = edge.pressed(rules.input.bindings.cursor[2]);
     const downEdge = edge.pressed(rules.input.bindings.cursor[3]);
+    const leftEdge = edge.pressed(rules.input.bindings.cursor[0]);   // ㊿-zo 드래프트 커서 · 옵션의 언어 — 둘 다 여기서 한 번 소비한 값을 쓴다
+    const rightEdge = edge.pressed(rules.input.bindings.cursor[1]);
     const advanceEdge = startEdge || confirmEdge;                    // ★ 통일된 «확정/진행» = Space ∨ Enter
     // §6.5(㊿-s) 어트랙트 중 입력(키·클릭 깃발) = 즉시 타이틀. 누른 키는 enter() 가 가려(maskHeld) 타이틀에서 «시작»으로 새지 않는다.
     if (attract && attractExit) { endAttract(); renderFrame(); return; }
@@ -896,6 +972,7 @@ async function boot() {
         if (upEdge) audio.setVolume(audio.getVolume() + 0.1);
         if (downEdge) audio.setVolume(audio.getVolume() - 0.1);
       }
+      if (leftEdge || rightEdge) changeLang(leftEdge ? -1 : 1);       // §7.9.3(㊿-zo) ← → = 언어(영어 ↔ 한국어) · 오디오가 없어도 된다
       if (pauseEdge || optionsEdge || advanceEdge) enter(optionsFrom);   // Esc·O·Space·Enter = 나가기
       renderFrame();
       return;
@@ -922,7 +999,7 @@ async function boot() {
     // §6.7 ㊴ — 튜토리얼: 마지막 스텝의 확정(Space) · 전 스텝 완료 → 타이틀
     if (world !== null && world.tut !== undefined && state === 'PLAY') {
       world.over = false;                                          // 튜토리얼에는 사망이 없다(§6.7) — step 은 over 면 아무것도 안 한다
-      if (world.tut.done) { world = null; document.title = baseTitle; enter('DIFFICULTY'); return; }   // 끝나면 시작 메뉴로(바로 난이도를 고를 수 있게)
+      if (world.tut.done) { world = null; setTitleTail(null); enter('DIFFICULTY'); return; }   // 끝나면 시작 메뉴로(바로 난이도를 고를 수 있게)
     }
 
     if (state === 'PLAY') {
@@ -962,7 +1039,7 @@ async function boot() {
       acc = 0;
       if (state === 'DRAFT') {
         if (DEMO || attract) { demoHoldT -= elapsed; if (demoHoldT <= 0) pick(cursor); }  // 봇 자동 픽(데모·어트랙트) — 커서는 열 때 봇이 고른 카드(prepareDraftCursor)
-        else tickDraft(advanceEdge);
+        else tickDraft(advanceEdge, leftEdge, rightEdge);
       }
       else if (state === 'TOO_SMALL') { /* 입력 무시 (§1.1) */ }
       // PAUSE 재개는 위의 Escape 토글이 처리한다 (§5.7)
@@ -983,7 +1060,7 @@ async function boot() {
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
         ctx.fillStyle = pal.threat.telegraph;
         ctx.font = `700 ${rules.hud.fontSmallPx}px ${rules.visual.text.family}`;
-        ctx.fillText(`렌더 오류 ${frameErrN} — ${frameErrMsg}`, 8, view.logicalH - 18);
+        ctx.fillText(t('err.render', { n: frameErrN, msg: frameErrMsg }), 8, view.logicalH - 18);
       } catch (e2) { /* 배지조차 못 그리면 그냥 넘어간다 */ }
     }
   }
@@ -992,8 +1069,7 @@ async function boot() {
   function renderWorldAndOverlays() {
     if (state === 'TOO_SMALL') {
       menuBg();
-      menuBanner('창이 너무 작습니다',
-        `최소 ${view.minViewportW} × ${view.minViewportH} — 데스크톱 키보드 전용`);
+      menuBanner(t('small.title'), t('small.sub', { w: view.minViewportW, h: view.minViewportH }));
       return;
     }
     if (world === null) {   // TITLE / DIFFICULTY / OPTIONS
@@ -1010,10 +1086,10 @@ async function boot() {
     if (world.tut !== undefined) drawTutorial(ctx, world, pal, tutorialStep(world));   // §6.7 ㊴
     if (state === 'THEME_BANNER') drawThemeBanner();
     if (state === 'DRAFT') drawDraft(ctx, world, pal, draft, cursor);
-    if (state === 'PAUSE') banner(ctx, data, pal, '일시정지', '[Esc] 재개   ·   [O] 옵션');
+    if (state === 'PAUSE') banner(ctx, data, pal, t('pause.title'), t('pause.sub'));
     if (state === 'OPTIONS') drawOptionsScreen();          // PAUSE→OPTIONS 는 world 위에 겹친다
     // §11.3 — 결과 화면(죽어도 집계된다). 내역 + 총점.
-    if (state === 'RESULTS') drawResults(ctx, world, pal, tally(world), `시드 ${seedHex(seed)}`);
+    if (state === 'RESULTS') drawResults(ctx, world, pal, tally(world), t('results.seed', { seed: seedHex(seed) }));
     if (attract) drawAttractTag();                         // ㊿-s «데모» 표시 — 맨 마지막(드래프트 오버레이에 묻히지 않게)
   }
 
@@ -1132,21 +1208,48 @@ async function boot() {
     dotText(ctx, '[UP/DOWN] SELECT   [SPACE/ENTER] START   [ESC] BACK',
       view.logicalW / 2, view.logicalH / 2 + 150, dotScale(h.fontSmallPx), pal.hud.textDim);
   }
+  //   §7.9.3(㊿-zo) 언어 줄의 이름 — 도트판은 영문 대문자뿐이라(§7.9.1) 「한국어」를 찍을 수 없다. KOREAN 이다.
+  const LANG_LABEL = { en: 'ENGLISH', ko: 'KOREAN' };
+  /**
+   * ㊿-zo 「LANGUAGE   ENGLISH   KOREAN」 — 두 이름을 나란히 보이고 고른 쪽만 밝힌다(난이도 메뉴와 같은 네모 커서).
+   *   «무엇으로 바꿀 수 있는가»가 누르기 전에 보여야 한다 — 영어 화면에 처음 들어온 한국어 사용자가 찾는 줄이 이것이다.
+   */
+  function drawLangRow(cy) {
+    const s = dotScale(rules.hud.fontBodyPx);
+    const GAP = 40;
+    const label = 'LANGUAGE';
+    const ws = [dotWidth(label, s), ...LANGS.map((l) => dotWidth(LANG_LABEL[l], s))];
+    let x = Math.round(view.logicalW / 2 - (ws.reduce((a, b) => a + b, 0) + GAP * LANGS.length) / 2);
+    dotText(ctx, label, 0, cy, s, pal.hud.textPrimary, { left: x });
+    x += ws[0];
+    for (let i = 0; i < LANGS.length; i += 1) {
+      x += GAP;
+      const on = LANGS[i] === getLang();
+      //   네모 커서 — 글자에서 6칸(s 배율) 떨어뜨린다. 붙이면 「▮ENGLISH」 한 낱말로 읽혔다(브라우저 확인 ㊿-zo)
+      if (on) { ctx.fillStyle = pal.hud.textPrimary; ctx.fillRect(x - 9 * s, cy - 7 * s / 2, 3 * s, 7 * s); }
+      dotText(ctx, LANG_LABEL[LANGS[i]], 0, cy, s, on ? pal.hud.textPrimary : pal.hud.textDim, { left: x });
+      x += ws[i + 1];
+    }
+  }
   function drawOptionsScreen() {
     const h = rules.hud;
     if (world !== null) { ctx.save(); ctx.fillStyle = rgba(pal.threat.outline, 0.72); ctx.fillRect(view.arena.x, 0, view.arena.w, view.logicalH); ctx.restore(); }
     const cx = view.logicalW / 2;
-    dotText(ctx, 'OPTIONS', cx, view.logicalH / 2 - 70, dotScale(h.fontLargePx), pal.hud.textPrimary);
+    const mid = view.logicalH / 2;
+    //   ㊿-zo 줄이 둘 늘었다(언어 · 그 안내) — 소리 묶음과 언어 묶음 사이를 벌려 «다른 항목»으로 읽히게 한다
+    dotText(ctx, 'OPTIONS', cx, mid - 110, dotScale(h.fontLargePx), pal.hud.textPrimary);
     if (audio === null) {
-      dotText(ctx, 'NO AUDIO (VISUAL ONLY)', cx, view.logicalH / 2 - 12, dotScale(h.fontBodyPx), pal.hud.textDim);
+      dotText(ctx, 'NO AUDIO (VISUAL ONLY)', cx, mid - 50, dotScale(h.fontBodyPx), pal.hud.textDim);
     } else {
       const muted = audio.isMuted();
       const vol = Math.round(audio.getVolume() * 100);
-      dotText(ctx, `SOUND   ${muted ? 'MUTED' : `${vol}%`}`, cx, view.logicalH / 2 - 12,
+      dotText(ctx, `SOUND   ${muted ? 'MUTED' : `${vol}%`}`, cx, mid - 50,
         dotScale(h.fontBodyPx), muted ? pal.hud.textDim : pal.hud.textPrimary);
-      dotText(ctx, '[M] MUTE   [UP/DOWN] VOLUME', cx, view.logicalH / 2 + 28, dotScale(h.fontSmallPx), pal.hud.textDim);
+      dotText(ctx, '[M] MUTE   [UP/DOWN] VOLUME', cx, mid - 16, dotScale(h.fontSmallPx), pal.hud.textDim);
     }
-    dotText(ctx, '[ESC] BACK', cx, view.logicalH / 2 + 60, dotScale(h.fontSmallPx), pal.hud.textDim);
+    drawLangRow(mid + 36);
+    dotText(ctx, '[LEFT/RIGHT] LANGUAGE', cx, mid + 70, dotScale(h.fontSmallPx), pal.hud.textDim);
+    dotText(ctx, '[ESC] BACK', cx, mid + 120, dotScale(h.fontSmallPx), pal.hud.textDim);
   }
   function drawThemeBanner() {
     const h = rules.hud;
@@ -1159,10 +1262,10 @@ async function boot() {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.hud.textDim;
     ctx.font = `700 ${h.fontBodyPx}px ${rules.visual.text.family}`;
-    ctx.fillText(`스테이지 ${n} / ${total}`, view.arena.x + view.arena.w / 2, view.logicalH / 2 - 20);
+    ctx.fillText(t('banner.stage', { n, total }), view.arena.x + view.arena.w / 2, view.logicalH / 2 - 20);
     ctx.fillStyle = pal.hud.textPrimary;
     ctx.font = `800 ${h.fontHeroPx}px ${rules.visual.text.family}`;
-    ctx.fillText(st.name, view.arena.x + view.arena.w / 2, view.logicalH / 2 + 18);
+    ctx.fillText(stageName(st), view.arena.x + view.arena.w / 2, view.logicalH / 2 + 18);
     ctx.restore();
   }
 

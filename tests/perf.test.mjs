@@ -10,7 +10,7 @@
  *   ② 경험치 구슬 = fill 1회(구슬 수와 무관)
  *   ③ rgba 색 문자열 = 캐시(같은 입력 = 같은 문자열) · 알파는 8비트 칸 · NaN 은 숨기지 않는다
  */
-import { suite, test, assert, loadData } from '../tools/test.mjs';
+import { suite, test, assert, loadData, inLang } from '../tools/test.mjs';
 import { createWorld, giveWeapon, givePassive, applyTrait, spawnPickup } from '../src/core/state.js';
 import { weapons } from '../src/core/weapons/index.js';
 import { enemies } from '../src/core/enemies.js';
@@ -19,6 +19,7 @@ import { tickRun, initRun } from '../src/core/stage.js';
 import { bossHook } from '../src/core/boss.js';
 import { resolvePalette, drawWorld, makeInterp, makeFx, rgba } from '../src/render/draw.js';
 import { drawPanels, drawPanelsCached, makePanelCache } from '../src/render/hud.js';
+import { setLang, getLang } from '../src/render/i18n.js';   // ㊿-zo 언어도 패널 입력이다
 
 /** 호출을 기록하는 2D 컨텍스트 — 칠은 안 하고 «무엇을 어떤 상태로 불렀나»만 남긴다. save/restore 깊이도 센다. */
 function recCtx() {
@@ -100,7 +101,7 @@ suite('perf — §9.4.1 패널 캐시 (㊿-zl)', () => {
     assert.eq(made.length, 1, '캔버스를 새로 만들지 않는다');
   });
 
-  test('패널 입력이 하나라도 바뀌면 다시 그린다 — 스탠스 · 투자 · 무기 레벨 · 진화 · 패시브 · 특성 · 쉴드', () => {
+  test('패널 입력이 하나라도 바뀌면 다시 그린다 — 스탠스 · 투자 · 무기 레벨 · 진화 · 패시브 · 특성 · 쉴드 · 언어(㊿-zo)', inLang('en', () => {
     const w = mkW();
     const pal = resolvePalette(w.data.rules);
     const made = [];
@@ -120,13 +121,15 @@ suite('perf — §9.4.1 패널 캐시 (㊿-zl)', () => {
       ['특성', () => { applyTrait(w, 'shield'); }],
       ['쉴드 준비', () => { w.traitState.shieldReady = !w.traitState.shieldReady; }],
       ['새 무기', () => { giveWeapon(w, 'lance'); }],
+      //  ㊿-zo 일시정지 → 옵션에서 언어를 바꾸고 돌아오면, 판은 그대로인데 패널 글자는 새 언어여야 한다
+      ['언어', () => { setLang(getLang() === 'en' ? 'ko' : 'en'); }],
     ];
     for (const [name, change] of changes) {
       change();
       assert.eq(frame(), true, `${name}이(가) 바뀐 프레임은 다시 그린다`);
       assert.eq(frame(), false, `${name} 다음 프레임은 다시 안 그린다`);
     }
-  });
+  }));
 
   test('소수 배율(1.25)에서도 같은 자리로 1:1 — 정수 기기 픽셀 · 본 캔버스와 같은 크기 · 같은 변환 · 패널 안쪽만', () => {
     const w = mkW();

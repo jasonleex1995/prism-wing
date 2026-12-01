@@ -24,9 +24,12 @@ import { rgba, glyphPath } from './draw.js';
 import { WEAPON_MAX_LEVEL, WEAPON_EVOLVE_LEVEL, BODY_STATS } from '../core/schema.mjs';
 import { PHASE, stageEntry } from '../core/stage.js';   // 읽기 전용 상수·질의 (render 는 core 를 읽기만 한다, §9.1)
 import { passiveAffectsSlot } from '../core/state.js';   // ㊸ — 「이 패시브가 지금 내 무기에 실제로 듣는가」(§11.1, eff 기준)
+// §7.9.3(v1.10 ㊿-zo) 화면 문구는 전부 i18n 을 지난다 — 영어(기본) · 한국어. 이 파일에는 «말»이 없고 «자리»만 있다.
+import { t, getLang, elementName, paramLabel, valueLabel, weaponName, weaponDesc, evoName, evoDesc, weaponNameAt,
+  passiveName, passiveDesc, traitName, traitDesc, bossName, stageName, fallbackName, tutorialTitle, tutorialLines } from './i18n.js';
 
-/** §9.5 ㊵ 무기 분류의 화면 이름 — 값(class)의 소유자는 weapons.json 이고, 여기는 «부르는 말»만 갖는다. */
-const CLASS_KO = { bullet: '탄', beam: '빔', area: '범위', orbital: '궤도' };
+/** §9.5 ㊵ 무기 분류의 화면 이름표 키 — 값(class)의 소유자는 weapons.json 이고, 여기는 «부르는 말»의 키만 갖는다(말은 i18n). */
+const CLASS_KEY = { bullet: 'class.bullet', beam: 'class.beam', area: 'class.area', orbital: 'class.orbital' };
 
 /**
  * ㊵·㊸ — 이 패시브(stat)에서 «지금 내가 든 무기» 중 **실제로 혜택을 받는** 것들. 사용자(2026-09-05): 「내 무기가 탄인지 아닌지를 잘 모르겠다」.
@@ -39,7 +42,7 @@ function affectedOwnedWeapons(world, stat) {
     if (s.weaponId === null) continue;
     if (!passiveAffectsSlot(world, s, stat)) continue;      // ㊸ 저작값이 아니라 «지금 그 무기의 유효 파라미터»로 답한다
     const def = world.weaponDefs[s.family];
-    out.push(s.evolved ? def.evolution.name : def.name);
+    out.push(weaponNameAt(def, s.evolved));
   }
   return out;
 }
@@ -53,13 +56,12 @@ export function passiveWeaponLine(world, passiveId) {
   const def = world.data.passives.passives.find((p) => p.id === passiveId);
   if (def === undefined || BODY_STATS.indexOf(def.stat) >= 0) return null;
   const hit = affectedOwnedWeapons(world, def.stat);
-  return { hit, text: hit.length > 0 ? `내 무기: ${hit.join(' · ')}` : '지금 내 무기엔 효과 없음' };
+  return { hit, text: hit.length > 0 ? t('passive.affects', { list: hit.join(' · ') }) : t('passive.noEffect') };
 }
 
 const KEYCAP = { normal: 'Q', fire: 'W', water: 'E', grass: 'R' };
-// ★ §11.1 — 드래프트 카드는 키 문자(W/E/R)가 아니라 **속성 이름**을 말한다. 키 배정은 §5.1
+// ★ §11.1 — 드래프트 카드는 키 문자(W/E/R)가 아니라 **속성 이름**을 말한다(i18n.elementName). 키 배정은 §5.1
 //   패널에서만 노출하고, "무엇을 하는가"를 묻는 카드에는 노출하지 않는다 (사용자 피드백).
-const ELEMENT_NAME = { normal: '노말', fire: '불', water: '물', grass: '풀' };
 
 function font(world, px, weight) {
   return `${weight} ${px}px ${world.data.rules.visual.text.family}`;
@@ -107,12 +109,12 @@ function drawTopBand(ctx, world, pal) {
   const list = world.data.stages.stages;
   let stage = null;
   for (let i = 0; i < list.length; i += 1) if (list[i].id === id) { stage = list[i]; break; }
-  text(ctx, world, pal, `${run.stageIndex + 1}/${run.order.length}  ${stage === null ? id : stage.name}`,
+  text(ctx, world, pal, `${run.stageIndex + 1}/${run.order.length}  ${stage === null ? id : stageName(stage)}`,
     a.x + pad, a.y + 16, h.fontBodyPx, pal.hud.textDim, 'left', 600);
 
   // 우 — 위기 세션 진행 표식 (§8.10). 없을 땐 그리지 않는다
   if (run.crisis) {
-    text(ctx, world, pal, '위기', a.x + a.w - pad, a.y + 16,
+    text(ctx, world, pal, t('band.crisis'), a.x + a.w - pad, a.y + 16,
       h.fontBodyPx, pal.threat.enemyBullet, 'right', 700);
   }
 
@@ -176,12 +178,12 @@ function drawTopBand(ctx, world, pal) {
  * 아레나 오버레이 띠 — 상단(스테이지·보스 타이머·코어 HP) · 하단 A(HP) · 하단 B(XP).
  *   §1.2 「없을 때: 바 자체를 그리지 않는다(빈 트랙 금지)」.
  */
-/** BOSS_INTRO 강림 배너용 — 지금 스테이지 보스의 한국어 이름(없으면 null). */
+/** BOSS_INTRO 강림 배너용 — 지금 스테이지 보스의 이름(고른 언어, 없으면 null). */
 function bossNameFor(world) {
   if (world.run === undefined) return null;
   const entry = stageEntry(world);
   const b = world.data.bosses.bosses.find((x) => x.id === entry.bossId);
-  return b ? b.name : null;
+  return b ? bossName(b) : null;
 }
 
 export function drawArenaBands(ctx, world, pal) {
@@ -202,7 +204,7 @@ export function drawArenaBands(ctx, world, pal) {
     ctx.globalAlpha = blink;
     text(ctx, world, pal, 'WARNING', bx, by, h.fontHeroPx, pal.threat.enemyBullet, 'center', 800);
     const nm = bossNameFor(world);
-    if (nm !== null) text(ctx, world, pal, `${nm} 강림`, bx, by + h.fontHeroPx * 0.85, h.fontLargePx, pal.hud.textPrimary, 'center', 700);
+    if (nm !== null) text(ctx, world, pal, t('band.bossIncoming', { name: nm }), bx, by + h.fontHeroPx * 0.85, h.fontLargePx, pal.hud.textPrimary, 'center', 700);
     ctx.restore();
   }
 
@@ -320,6 +322,7 @@ function sigPut(c, v) { if (c.prev[c.k] !== v) { c.prev[c.k] = v; c.dirty = true
 function panelInputsChanged(world, c) {
   c.k = 0;
   const p = world.player;
+  sigPut(c, getLang());       // ㊿-zo 언어도 입력이다 — 일시정지 → 옵션에서 언어를 바꾸고 돌아오면 패널 글자가 새 언어로 다시 그려져야 한다
   sigPut(c, p.stance);
   const inv = world.data.elements.investable;
   for (let i = 0; i < inv.length; i += 1) sigPut(c, p.invest[inv[i]]);
@@ -401,7 +404,7 @@ function drawLeftPanel(ctx, world, pal) {
 
   //   ㊿-z4 사용자(2026-09-12) 「부수적인 설명들을 모두 제거해줘 — 세로 = 내 스탠스 · 적 속성 키의 오른쪽... · 보스를 잡으면 금색 구슬...」.
   //   상성 니모닉(§5.6)은 설계 근거로 그대로 남고, 온보딩은 튜토리얼 4단계가 맡는다(§6.7). 패널은 «지금 상태»만 말한다.
-  text(ctx, world, pal, '상성표', pad, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, t('panel.matrix'), pad, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
   y += 30;
 
   if (!h.elementMatrixInPanel) return;
@@ -446,7 +449,7 @@ function drawLeftPanel(ctx, world, pal) {
 
   // ---- §11.6(v1.10 ⑲) 보스 특성 — 상성표 아래. 없으면 제목만(빈 칸 = «보스를 잡으면 여기가 찬다»)
   let ty = y0 + cell * 4 + 44;
-  text(ctx, world, pal, '보스 특성', pad, ty, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, t('panel.traits'), pad, ty, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
   ty += 24;
   const tdefs = world.data.traits.traits;
   for (let i = 0; i < tdefs.length; i += 1) {
@@ -455,10 +458,10 @@ function drawLeftPanel(ctx, world, pal) {
     if (lv <= 0) continue;
     // §11.6 ㉒ — 이름 · Lv · 지금 값(효과 kind 의 표기법). 쉴드는 충전 상태도(«지금 막을 수 있는가»가 곧 조작 정보)
     const val = fmtTrait(def.effect, def.effect.values[lv - 1]);
-    const state = def.effect.kind === 'shieldEverySec' ? (world.traitState.shieldReady ? ' · 준비됨' : ' · 충전 중') : '';
+    const state = def.effect.kind === 'shieldEverySec' ? ` · ${t(world.traitState.shieldReady ? 'trait.ready' : 'trait.charging')}` : '';
     ctx.fillStyle = rgba(pal.hud.accent, 0.9);
     ctx.beginPath(); ctx.arc(pad + 5, ty, 4, 0, Math.PI * 2); ctx.fill();
-    text(ctx, world, pal, `${def.name} Lv.${lv}`, pad + 16, ty, h.fontSmallPx, pal.hud.textPrimary, 'left', 600);
+    text(ctx, world, pal, `${traitName(def)} Lv.${lv}`, pad + 16, ty, h.fontSmallPx, pal.hud.textPrimary, 'left', 600);
     text(ctx, world, pal, `${val}${state}`, pad + 16, ty + 14, h.fontSmallPx, rgba(pal.hud.textDim, 0.85), 'left');
     ty += 34;
   }
@@ -475,7 +478,7 @@ function drawRightPanel(ctx, world, pal) {
   let y = h.panelPadPx + 10;
 
   // ---- 스탠스 (§5.1 QWER) ------------------------------------------------
-  text(ctx, world, pal, '스탠스', x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, t('panel.stance'), x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
   y += 26;
   const order = world.data.elements.order;
   const box = h.keycapBoxPx;
@@ -500,7 +503,7 @@ function drawRightPanel(ctx, world, pal) {
   y += box + 30;
 
   // ---- 속성 투자 pip (§4.2 상한 2종) -------------------------------------
-  let head = '속성 투자';
+  let head = t('panel.invest');
   if (h.showElementBudget) {
     let total = 0;
     for (let i = 0; i < world.data.elements.investable.length; i += 1) {
@@ -527,7 +530,7 @@ function drawRightPanel(ctx, world, pal) {
     }
     // ★ §4.3 을 문장으로 — "투자 N = 슬롯 1..N 부여". 투자 0 = 부여 없음 (I-2: 화면이 참을 말한다)
     const lv = p.invest[e];
-    text(ctx, world, pal, lv === 0 ? '부여 없음' : lv === 1 ? '슬롯 1 부여' : `슬롯 1~${lv} 부여`,
+    text(ctx, world, pal, lv === 0 ? t('invest.none') : lv === 1 ? t('invest.one') : t('invest.many', { n: lv }),
       x + 30 + rp.elementCapPerElement * 16 + 8, y + 8,
       h.fontSmallPx, lv > 0 ? pal.hud.textDim : rgba(pal.hud.textDim, 0.4), 'left');
     y += 22;
@@ -548,12 +551,12 @@ function drawRightPanel(ctx, world, pal) {
   const HEAD_TO_ROW = 18;    // 구역 머리글(middle) → 다음 박스 top
   const GROUP_GAP = 16;      // 앞 구역의 마지막 박스 바닥 → 다음 구역 머리글(middle)
   const eSlots = world.data.rules.player.elementSlots;
-  text(ctx, world, pal, '무기 슬롯', x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, t('panel.weapons'), x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
   y += 26;
   for (let i = 0; i < world.slots.length; i += 1) {
     if (i === 0 || i === eSlots) {
       if (i !== 0) y += GROUP_GAP;      // ★ 첫 구역은 섹션 제목이 이미 여백을 준다
-      text(ctx, world, pal, i === 0 ? `속성 ${eSlots}칸` : `무속성 ${world.slots.length - eSlots}칸`,
+      text(ctx, world, pal, i === 0 ? t('slots.element', { n: eSlots }) : t('slots.neutral', { n: world.slots.length - eSlots }),
         x, y, h.fontSmallPx, pal.hud.textDim, 'left', 600);
       y += HEAD_TO_ROW;
     }
@@ -568,11 +571,11 @@ function drawRightPanel(ctx, world, pal) {
 
     text(ctx, world, pal, `${i + 1}`, x + 10, y + (rowH - 4) / 2, h.fontSmallPx, pal.hud.textDim, 'left', 700);
     if (s.weaponId === null) {
-      text(ctx, world, pal, '빈 슬롯', x + 26, y + (rowH - 4) / 2, h.fontBodyPx, rgba(pal.hud.textDim, 0.5), 'left');
+      text(ctx, world, pal, t('slot.empty'), x + 26, y + (rowH - 4) / 2, h.fontBodyPx, rgba(pal.hud.textDim, 0.5), 'left');
     } else {
       const def = world.weaponDefs[s.family];
-      const name = s.evolved ? def.evolution.name : def.name;
-      const chip = CLASS_KO[def.class];        // ㊵ 분류 칩(탄·빔·범위·궤도) — 패시브 카드의 «[탄]» 과 같은 어휘
+      const name = weaponNameAt(def, s.evolved);
+      const chip = t(CLASS_KEY[def.class]);    // ㊵ 분류 칩(탄·빔·범위·궤도) — 패시브 카드의 «[탄]» 과 같은 어휘
       // §9.5(v1.5 · ★㊹ 개정) — Lv7 은 «진화 임박»이고, 짝 패시브 Lv3 이 없으면 **그 무기의 레벨업 카드가 아예 안 나온다**.
       //   v1.5 는 「짝은 안 밝힌다(유추를 유도)」였는데, 실제로는 «카드가 왜 사라졌는지 모르는» 상태가 됐다(사용자 2026-09-06:
       //   「플레이해보면서 알게 됐다」). ㊲ 로 패시브가 분류를 달고부터는 짝이 이미 읽히므로, 조건을 **그 자리에서 말한다**.
@@ -587,7 +590,7 @@ function drawRightPanel(ctx, world, pal) {
         const pdef = world.data.passives.passives.find((q) => q.id === req.id);
         hintDone = have >= req.level;
         // ★ ㊿-d — 「진화: 」 접두를 지운다(사용자). 그래도 폭이 모자라면 «수»만이라도 남긴다.
-        hints = [`${pdef === undefined ? req.id : pdef.name} ${have}/${req.level}`, `${have}/${req.level}`];
+        hints = [`${pdef === undefined ? req.id : passiveName(pdef)} ${have}/${req.level}`, `${have}/${req.level}`];
       }
       ctx.font = font(world, h.fontBodyPx, 600);
       const nameW = ctx.measureText(name).width;
@@ -619,7 +622,7 @@ function drawRightPanel(ctx, world, pal) {
   // ---- 패시브 슬롯 (§4.2 상한 = rules.player.passiveSlots · 위→아래 = 획득 순) ---------------------
   //   ★ 무기 슬롯과 같은 어휘 — 먹을 수 있는 패시브 수가 화면에서 읽힌다
   y += 24;                   // 섹션 사이 — 구역 사이(16)보다 넓어야 «다른 것»으로 읽힌다. ㊿-z4 사용자 「패시브 슬롯과 6번 무기 칸의 여백이 너무 좁아」 — 18 → 24(위 주석의 12px 예산 중 6)
-  text(ctx, world, pal, '패시브 슬롯', x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, t('panel.passives'), x, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
   y += 24;
   const pdefs = world.data.passives.passives;
   for (let i = 0; i < world.passives.length; i += 1) {
@@ -633,10 +636,10 @@ function drawRightPanel(ctx, world, pal) {
     ctx.strokeRect(x, y, w, rowH - 4);
     text(ctx, world, pal, `${i + 1}`, x + 10, y + (rowH - 4) / 2, h.fontSmallPx, pal.hud.textDim, 'left', 700);
     if (!filled) {
-      text(ctx, world, pal, '빈 슬롯', x + 26, y + (rowH - 4) / 2, h.fontSmallPx, rgba(pal.hud.textDim, 0.5), 'left');
+      text(ctx, world, pal, t('slot.empty'), x + 26, y + (rowH - 4) / 2, h.fontSmallPx, rgba(pal.hud.textDim, 0.5), 'left');
     } else {
       let pname = p.id;
-      for (let k = 0; k < pdefs.length; k += 1) if (pdefs[k].id === p.id) { pname = pdefs[k].name; break; }
+      for (let k = 0; k < pdefs.length; k += 1) if (pdefs[k].id === p.id) { pname = passiveName(pdefs[k]); break; }
       text(ctx, world, pal, pname, x + 26, y + (rowH - 4) / 2, h.fontSmallPx, pal.hud.textPrimary, 'left', 600);
       text(ctx, world, pal, `Lv.${p.level}`, x + w - 12, y + (rowH - 4) / 2, h.fontSmallPx, pal.hud.textDim, 'right', 600);
     }
@@ -658,12 +661,10 @@ export function drawDraft(ctx, world, pal, draft, cursor) {
 
   text(ctx, world, pal, 'LEVEL UP', v.logicalW / 2, 92, h.fontHeroPx, pal.hud.textPrimary, 'center', 800);
   // ㊿-s 데모·어트랙트(draft.auto) — 봇이 고르는 화면에 «1 / 2 / 3 선택»을 띄우면 그 말대로 누른 사람이 데모에서 튕겨 나간다(검토)
-  text(ctx, world, pal, draft.auto === true
-    ? `Lv.${world.player.level}  ·  데모 — 봇이 고르는 중`
-    : `Lv.${world.player.level}  ·  1 / 2 / 3 선택   ←→ 커서   Space/Enter 확정`,
+  text(ctx, world, pal, `Lv.${world.player.level}  ·  ${t(draft.auto === true ? 'draft.hintAuto' : 'draft.hint')}`,
     v.logicalW / 2, 132, h.fontBodyPx, pal.hud.textDim, 'center');
   if (world.draftQueue > 1) {
-    text(ctx, world, pal, `대기 중인 레벨업 ×${world.draftQueue - 1}`, v.logicalW / 2, 156,
+    text(ctx, world, pal, `${t('draft.queued')} ×${world.draftQueue - 1}`, v.logicalW / 2, 156,
       h.fontSmallPx, pal.element.normal, 'center', 600);
   }
 
@@ -729,7 +730,7 @@ export function drawDraft(ctx, world, pal, draft, cursor) {
     //   (사용자 2026-09-11 「진화도 레벨업이면 당연히 붙여줘야할듯」).
     const gains = evolutionLevelGains(world, c);
     if (gains.length > 0) {
-      cy = fitText(ctx, world, pal, `Lv.${c.to} 레벨업`, cx, cy, lineW, h.fontSmallPx, pal.hud.textDim, 'center', 600, 18) + 22;
+      cy = fitText(ctx, world, pal, t('card.evoGains', { lv: c.to }), cx, cy, lineW, h.fontSmallPx, pal.hud.textDim, 'center', 600, 18) + 22;
       for (let k = 0; k < gains.length; k += 1) {
         cy = fitText(ctx, world, pal, gains[k], cx, cy, lineW, h.fontBodyPx, pal.hud.textPrimary, 'center', 400, 20) + 22;
       }
@@ -775,9 +776,9 @@ const STAT_FMT = {
  *    「0.5% (HP 50%↓ · 조준 무기) → 0.75% (HP 50%↓ · 조준 무기)」(16px 408~425px)가 되어 카드(300px) 밖으로 넘쳤다
  *    (사용자 플레이테스트 제보 2026-10-10). 조건은 카드 설명 문장(traits[].desc)이 이미 말한다. */
 function fmtTraitValue(kind, v) {
-  if (kind === 'regenHpPerSec') return `초당 ${num(v)} HP`;
+  if (kind === 'regenHpPerSec') return t('trait.regen', { v: num(v) });
   if (kind === 'lifestealPct') return `${num(v * 100)}%`;
-  if (kind === 'shieldEverySec') return `${num(v)}초마다`;
+  if (kind === 'shieldEverySec') return t('trait.shield', { v: num(v) });
   return num(v);
 }
 
@@ -788,7 +789,7 @@ function fmtTraitValue(kind, v) {
  *    화면 어디에도 안 보여서, 카드만 보면 모든 무기로 흡혈되는 것처럼 읽혔다. */
 function fmtTrait(effect, v) {
   const val = fmtTraitValue(effect.kind, v);
-  if (effect.kind === 'lifestealPct') return `${val} (HP ${num(effect.hpRatio * 100)}%↓ · 조준 무기)`;
+  if (effect.kind === 'lifestealPct') return t('trait.lifestealCond', { val, hp: num(effect.hpRatio * 100) });
   return val;
 }
 
@@ -799,40 +800,14 @@ function traitDefOf(world, id) {
   throw new Error(`hud: 미지의 특성 "${id}" (§11.6)`);
 }
 
-/** 무기 파라미터의 한글 이름. 없는 키는 원래 이름을 그대로 보인다(조용히 숨기지 않는다). */
-const PARAM_KO = {
-  dmg: '피해', cooldownSec: '발사 주기', count: '발사체 수', spreadDeg: '산포',
-  burstCount: '연사', pierce: '관통', hitCooldownSec: '재타격 간격',
-  projSpeed: '탄속', projRadius: '탄 크기', lifetimeSec: '지속',
-  rangePx: '사거리', beamWidthPx: '빔 폭', arcDeg: '부채각', radius: '반경',
-  blastRadius: '폭발 반경', intervalSec: '폭발 주기', telegraphSec: '예고',
-  orbitRadius: '궤도 반경', angularSpeedDegSec: '공전 속도', bodyCount: '공전체 수',
-  outRangePx: '사거리', returnSpeed: '귀환 속도', spacingDeg: '투척 간격',
-  turnRateDegSec: '선회', acquireRadius: '포착 반경', retargetSec: '재조준',
-  strikesPerVolley: '포격 수', strikeIntervalSec: '포격 간격', targetMode: '조준',
-  droneCount: '위성 수', droneFireSec: '위성 주기', droneRangePx: '위성 사거리',
-  anchorOffsets: '배치', actionSlowSec: '행동 감속', slowSec: '감속', bounceLeft: '벽 반사',
-  // ㉟ 신설 5종
-  evoClusterCount: '자탄 수', evoClusterDmgMul: '자탄 피해', chainCount: '연쇄 수', chainRangePx: '연쇄 거리', chainDmgMul: '연쇄 감쇠',
-  evoChainCountMul: '연쇄 배율', evoSplitCount: '갈래 수', evoSplitDmgMul: '갈래 피해', evoSplitRangePx: '갈래 거리',
-  evoMaxBalls: '최대 공 수', launchDeg: '투척 각', ampPx: '나선 폭', freqHz: '나선 빠르기', evoAmpMul: '나선 폭 배율', evoLifetimeMul: '지속 배율',
-  healCooldownSec: '회수 쿨다운', slowMul: '구역 속도',   // ㊿-q — ㊿-p 부터 탄만이 아니라 기체도 늦춘다 · 작을수록 느리다
-  // 진화 파라미터 — 불리언은 «켜짐/꺼짐»이라 수치가 없다. desc 가 이미 그것을 말하므로 표기에서 뺀다.
-  evoRampSec: '가속까지', evoRampFireRateMul: '가속 후 발사', evoBlastRadius: '폭발 반경',
-  evoSecondaryDmgMul: '2차 피해', evoGuardBodies: '방패 공 수',
-  evoPullForce: '흡인력', evoChainCount: '연쇄', evoRadiusMul: '반경 배수',
-  evoTrailDelaySec: '잔상 지연', evoTrailAnchor: '잔상 자리',
-  evoRing2Radius: '2단 링', evoActionSlowSec: '행동 감속',
-};
-
-/** ㊿-r — 문자열 파라미터 값(조준 방식)의 한글 이름. 없는 값은 원래 문자를 그대로 보인다(조용히 숨기지 않는다). */
-const VALUE_KO = { forward: '정면', nearest: '가장 가까운 적', sweep: '훑기', randomInArena: '무작위', densest: '적이 몰린 곳' };
-function valueText(v) { return typeof v === 'string' ? (VALUE_KO[v] || v) : num(v); }
+// 무기 파라미터의 이름표(PARAM_KO · PARAM_EN)와 조준 방식의 이름(VALUE_*)은 ㊿-zo 부터 i18n.js 가 두 벌로 갖는다(paramLabel · valueLabel).
+//   없는 키는 원래 이름을 그대로 보인다(조용히 숨기지 않는다) — 그 자리를 S45 가 두 언어 모두 정적으로 막는다.
+function valueText(v) { return typeof v === 'string' ? valueLabel(v) : num(v); }
 
 /** 키 이름이 단위를 말한다 — Sec = 초, Px/Radius = px, Deg = °. 없으면 단위 없음. */
 function unitOf(k) {
-  if (k.endsWith('DegSec')) return '°/초';   // ㊿-s 검토: «Sec» 보다 먼저 — 「공전 속도 90초 → 105초」가 느려지는 것처럼 읽혔다
-  if (k.endsWith('Sec')) return '초';
+  if (k.endsWith('DegSec')) return t('unit.degPerSec');   // ㊿-s 검토: «Sec» 보다 먼저 — 「공전 속도 90초 → 105초」가 느려지는 것처럼 읽혔다
+  if (k.endsWith('Sec')) return t('unit.sec');
   if (k.endsWith('Px') || /radius$/i.test(k)) return 'px';   // ㊿-r 검토: 소문자 radius(노바·펄스필드 반경)도 px — 「2단 링 320px」 옆에 「반경 210 → 240」이 떴다
   if (k.endsWith('Deg')) return '°';
   return '';
@@ -848,7 +823,7 @@ function num(v) {
 function fmtStat(kind, v) {
   if (kind === 'pct') return `+${Math.round(v * 100)}%`;
   if (kind === 'mul') return `×${num(v)}`;
-  if (kind === 'sec') return `${num(v)}초`;
+  if (kind === 'sec') return `${num(v)}${t('unit.sec')}`;
   if (kind === 'px') return `${num(v)}px`;
   return `+${num(v)}`;
 }
@@ -863,7 +838,7 @@ function paramsAt(def, level) {
 /**
  * 무기 레벨 from → to 에서 «그 칸이 실제로 바꾸는» 수치 줄(§11.1.1). 안 바뀐 값은 늘어놓지 않는다.
  *   markArrays: 좌표 배열(배치)을 「배치 변경」으로 보일지 — 진화 카드는 줄이 귀해서 뺀다(㊿-r).
- *   문자열 값(조준 방식)은 VALUE_KO 로 한글화한다 — 바라지 Lv8 의 randomInArena → densest 가 원문으로 뜨지 않게.
+ *   문자열 값(조준 방식)은 valueLabel 로 이름을 붙인다 — 바라지 Lv8 의 randomInArena → densest 가 원문으로 뜨지 않게.
  */
 function levelGains(def, from, to, max, markArrays) {
   const out = [];
@@ -873,10 +848,10 @@ function levelGains(def, from, to, max, markArrays) {
   const keys = Object.keys(changed);
   for (let i = 0; i < keys.length && out.length < max; i += 1) {
     const k = keys[i];
-    const ko = PARAM_KO[k] || k;
-    if (Array.isArray(changed[k])) { if (markArrays) out.push(`${ko} 변경`); continue; }
+    const label = paramLabel(k);
+    if (Array.isArray(changed[k])) { if (markArrays) out.push(t('gain.changed', { label })); continue; }
     const u = unitOf(k);
-    out.push(`${ko} ${valueText(before[k])}${u} → ${valueText(changed[k])}${u}`);
+    out.push(`${label} ${valueText(before[k])}${u} → ${valueText(changed[k])}${u}`);
   }
   return out;
 }
@@ -900,11 +875,11 @@ function cardDelta(world, c) {
     if (m === undefined) return out;
     const keys = Object.keys(m);
     for (let k = 0; k < keys.length; k += 1) {
-      const t = keys[k];
-      if (t === c.element || m[t] === 1) continue;      // 자기 자신·등배는 말할 게 없다
+      const tgt = keys[k];
+      if (tgt === c.element || m[tgt] === 1) continue;      // 자기 자신·등배는 말할 게 없다
       // 강한 쪽(×2)을 앞에 — 「무엇을 노리는가」가 먼저, 「무엇을 피하는가」가 뒤.
-      const line = `${ELEMENT_NAME[t] || t} 적에게 ×${num(m[t])}`;
-      if (m[t] > 1) out.unshift(line); else out.push(line);
+      const line = t('gain.vsElement', { el: elementName(tgt), m: num(m[tgt]) });
+      if (m[tgt] > 1) out.unshift(line); else out.push(line);
     }
     return out;
   }
@@ -936,7 +911,7 @@ function cardDelta(world, c) {
       for (let i = 0; i < keys.length && out.length < 3; i += 1) {
         const k = keys[i];
         if (typeof pr[k] === 'boolean' || Array.isArray(pr[k])) continue;   // 켜짐/꺼짐·좌표 배열은 수치 한 줄이 아니다 — desc 가 말한다(㊿-q: 「잔상 자리 0,44」가 떴다)
-        out.push(`${PARAM_KO[k] || k} ${num(pr[k])}${unitOf(k)}`);
+        out.push(`${paramLabel(k)} ${num(pr[k])}${unitOf(k)}`);
       }
       return out;
     }
@@ -958,17 +933,17 @@ function cardDelta(world, c) {
     const used = { dmg: 1 };
     if (hk && hk.rateKey) used[hk.rateKey] = 1;
     if (hk && hk.countKey) used[hk.countKey] = 1;
-    if (b.dmg !== undefined) out.push(`피해 ${num(b.dmg)}`);
-    if (rate !== undefined) out.push(`공격 주기 ${num(rate)}초`);
-    if (cnt !== undefined) out.push(`발사체 수 ${num(cnt)}`);
+    if (b.dmg !== undefined) out.push(t('gain.dmg', { v: num(b.dmg) }));
+    if (rate !== undefined) out.push(t('gain.rate', { v: num(rate) }));
+    if (cnt !== undefined) out.push(t('gain.count', { v: num(cnt) }));
     // ★ 세 항이 다 있는 무기가 기준이다. 없는 항을 «—»로 채우면 세 줄이 통째로 비어
     //   아무 정보도 없는 카드가 나온다(펄스필드는 피해도 주기도 발사체도 없다).
-    //   빈 자리는 그 무기가 «실제로 가진» 값으로 메운다 — 라벨은 PARAM_KO 가 소유한다.
+    //   빈 자리는 그 무기가 «실제로 가진» 값으로 메운다 — 라벨은 i18n 의 PARAM_* 이 소유한다.
     const keys = Object.keys(b);
     for (let i = 0; i < keys.length && out.length < 3; i += 1) {
       const k = keys[i];
       if (used[k] === 1 || typeof b[k] !== 'number') continue;
-      out.push(`${PARAM_KO[k] || k} ${num(b[k])}${unitOf(k)}`);
+      out.push(`${paramLabel(k)} ${num(b[k])}${unitOf(k)}`);
     }
     return out;
   }
@@ -982,19 +957,19 @@ function categoryLabel(world, c) {
   // §11.1(v1.7) 「새 무기」만으로는 어느 «칸»에 들어가는지가 안 읽힌다 — 그게 곧 무엇을 포기하는가다.
   //   칩에서 바로 갈라 준다(카드 아래 설명까지 내려가지 않아도 알 수 있게).
   if (cat === 'newWeapon') {
-    return world.weaponDefs[c.weaponId].slotClass === 'utility' ? '새 무속성 무기' : '새 속성 무기';
+    return t(world.weaponDefs[c.weaponId].slotClass === 'utility' ? 'cat.newNeutral' : 'cat.newElement');
   }
   if (cat === 'weaponLevel') {
     const util = world.weaponDefs[c.weaponId].slotClass === 'utility';
     // ㊿-r — 진화 카드는 칩부터 다르다. ㊿-q 까지는 제목·설명만 달랐고 칩(「속성 레벨」)·색이 일반 레벨업과 같아
     //   한눈에 안 갈렸다(사용자 2026-09-11 「진화 카드는 일반 카드와 다르도록 설정된게 맞을까?」).
-    if (c.isEvolution) return util ? '무속성 진화' : '속성 진화';
-    return util ? '무속성 레벨' : '속성 레벨';
+    if (c.isEvolution) return t(util ? 'cat.evoNeutral' : 'cat.evoElement');
+    return t(util ? 'cat.lvNeutral' : 'cat.lvElement');
   }
-  if (cat === 'elementLevel') return '속성 투자';
-  if (cat === 'passive') return '패시브';
-  if (cat === 'resupply') return '보급';
-  if (cat === 'trait') return '보스 특성';
+  if (cat === 'elementLevel') return t('cat.element');
+  if (cat === 'passive') return t('cat.passive');
+  if (cat === 'resupply') return t('cat.resupply');
+  if (cat === 'trait') return t('cat.trait');
   throw new Error(`hud: 미지의 드래프트 카테고리 "${cat}" (§11.1)`);
 }
 
@@ -1015,17 +990,17 @@ function cardBody(world, c) {
   if (c.category === 'newWeapon') {
     const def = world.weaponDefs[c.weaponId];
     // §11.1(v1.7) 계열을 밝힌다 — 속성칸(각인 O)인지 유틸칸(각인 X)인지가 곧 «무엇을 포기하는가»다.
-    //   슬롯 번호만으로는 그것을 읽을 수 없었다(플레이 피드백).
-    const util = def.slotClass === 'utility';
-    const kind = util ? '무속성 · 속성이 실리지 않는다' : '속성 · 스탠스가 실린다';
-    return { glyph: null, title: def.name, sub: def.desc,
+    //   슬롯 번호만으로는 그것을 읽을 수 없었다(플레이 피드백). ★ 그 일은 칩(categoryLabel)이 한다 —
+    //   ㊿-zo: 여기 남아 있던 «계열 문장» 변수는 어디서도 안 읽혔다(죽은 한글 문구) → 지웠다.
+    return { glyph: null, title: weaponName(def), sub: weaponDesc(def),
       desc: '' };   // §11.1(v1.7) 계열은 칩이, 수치는 증분 줄이 말한다 — 하단 줄은 중복이었다
   }
   if (c.category === 'weaponLevel') {
     const def = world.weaponDefs[c.weaponId];
+    const range = `Lv.${c.from}/${WEAPON_MAX_LEVEL} → ${c.to}/${WEAPON_MAX_LEVEL}`;
     if (c.isEvolution) {
-      return { glyph: null, title: def.evolution.name, sub: def.evolution.desc,
-        desc: `${def.name} 진화 · Lv.${c.from}/${WEAPON_MAX_LEVEL} → ${c.to}/${WEAPON_MAX_LEVEL}` };
+      return { glyph: null, title: evoName(def), sub: evoDesc(def),
+        desc: t('card.evoOf', { name: weaponName(def), range }) };
     }
     // ★ "벌컨 Lv.2" — 이름에 도달 레벨을 붙여 "무엇이 얼마나 세지는가"를 헤드라인에서 읽게 한다
     // ★ ㊿-r — 진화 뒤(Lv9·10 = 진화체 강화)는 «진화 무기»의 레벨업이다: 이름·효과 줄이 진화체의 것이어야 한다
@@ -1033,26 +1008,27 @@ function cardBody(world, c) {
     //   무기 슬롯 줄(drawPanels)이 이미 진화 이름 · EVO 표기를 쓰므로 카드와 슬롯이 같은 말을 하게 한다.
     const slot = world.slots[c.slot];
     if (slot !== undefined && slot.weaponId === c.weaponId && slot.evolved) {
-      return { glyph: null, title: `${def.evolution.name} Lv.${c.to}`, sub: def.evolution.desc,
-        desc: `Lv.${c.from}/${WEAPON_MAX_LEVEL} → ${c.to}/${WEAPON_MAX_LEVEL}` };   // ㊿-r 검토: 「벌컨 진화 · …」는 진화 카드의 줄과 같아 «두 번째 진화»로 읽혔다
+      return { glyph: null, title: `${evoName(def)} Lv.${c.to}`, sub: evoDesc(def),
+        desc: range };   // ㊿-r 검토: 「벌컨 진화 · …」는 진화 카드의 줄과 같아 «두 번째 진화»로 읽혔다
     }
-    const util = def.slotClass === 'utility';
-    return { glyph: null, title: `${def.name} Lv.${c.to}`, sub: def.desc,
-      desc: `Lv.${c.from}/${WEAPON_MAX_LEVEL} → ${c.to}/${WEAPON_MAX_LEVEL}` };   // 계열은 칩이 말한다(중복 제거)
+    return { glyph: null, title: `${weaponName(def)} Lv.${c.to}`, sub: weaponDesc(def),
+      desc: range };   // 계열은 칩이 말한다(중복 제거)
   }
   if (c.category === 'elementLevel') {
     // ★ §11.1 — 키 문자 대신 속성명+결과. prey(먹이)는 draft.js 가 matrix 에서 유도해 실어 보낸다.
     //   부여 프리뷰(앞의 N개 무기)는 §4.3 슬롯 순서를 가르치는 유일한 지점이라 desc 에 유지한다.
-    const name = ELEMENT_NAME[c.element];
+    const name = elementName(c.element);
     const n = c.imbuedAfter;
     // §11.1(v1.7) — v1.6 은 «강한 쪽»만 말했다. 상성은 양날이라 «약한 쪽»을 모르면
     //   스탠스를 언제 바꿔야 하는지 판단할 수 없다(플레이 피드백). 둘 다 매트릭스에서 끌어온다.
     const key = STANCE_KEY[c.element] || '?';
+    //   ㊿-zo 영어는 한 개 · 여러 개의 꼴이 갈린다(한국어는 두 키가 같은 문장이다)
+    const one = n === 1;
     return {
       glyph: c.element,
-      title: `${name} 강화`,
-      sub: `속성 슬롯의 앞 ${n}개 무기를 ${name}속성으로 바꿀 수 있다`,
-      desc: `${key} 키 = ${name} 스탠스. 그동안 앞 ${n}개 무기가 ${name}속성이 된다.`,
+      title: t('card.elemTitle', { el: name }),
+      sub: t(one ? 'card.elemSub.one' : 'card.elemSub.many', { n, el: name }),
+      desc: t(one ? 'card.elemDesc.one' : 'card.elemDesc.many', { key, n, el: name }),
     };
   }
   if (c.category === 'passive') {
@@ -1060,18 +1036,19 @@ function cardBody(world, c) {
     for (let i = 0; i < list.length; i += 1) {
       if (list[i].id !== c.passiveId) continue;
       // ★ 테마 이름(예: "학습 회로")만으론 안 와닿는다 → 효과(desc)를 크게 sub 에, 레벨을 작게 desc 에.
-      return { glyph: null, title: list[i].name, sub: list[i].desc,
-        desc: c.isNew ? '신규 획득' : `Lv.${c.from} → ${c.to} 강화` };
+      return { glyph: null, title: passiveName(list[i]), sub: passiveDesc(list[i]),
+        desc: c.isNew ? t('card.new') : t('card.lvUp', { from: c.from, to: c.to }) };
     }
     throw new Error(`hud: 미지의 패시브 "${c.passiveId}" (§9.6)`);
   }
   if (c.category === 'resupply') {
-    return { glyph: null, title: c.name, sub: `HP +${Math.round(c.healPct * 100)}%`, desc: '유효한 후보가 부족할 때의 폴백 카드 — 회복.' };
+    return { glyph: null, title: fallbackName(c), sub: `HP +${Math.round(c.healPct * 100)}%`, desc: t('card.resupplyDesc') };
   }
   if (c.category === 'trait') {
     // §11.6(v1.10 ㉒) — 셋 중 하나. 처음이면 «획득», 이미 있으면 «Lv n → n+1 강화»(패시브 카드와 같은 문법)
-    const sub = c.level === 0 ? '보스 특성 · 런 내내' : `보스 특성 · Lv.${c.level} → ${c.level + 1} 강화`;
-    return { glyph: null, title: c.name, sub, desc: c.desc };
+    //   ㊿-zo 이름·설명은 특성 id 로 고른 언어를 찾는다(한국어 = 카드가 실어 온 데이터 원문 그대로)
+    const sub = c.level === 0 ? t('card.traitNew') : t('card.traitUp', { from: c.level, to: c.level + 1 });
+    return { glyph: null, title: traitName({ id: c.traitId, name: c.name }), sub, desc: traitDesc({ id: c.traitId, desc: c.desc }) };
   }
   throw new Error(`hud: 미지의 드래프트 카테고리 "${c.category}" (§11.1)`);
 }
@@ -1197,8 +1174,8 @@ export function clockText(sec) {
   return hh > 0 ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 }
 
-/** t = score.tally(world) 결과. seedText = 재현용 시드 표기 */
-export function drawResults(ctx, world, pal, t, seedText) {
+/** tl = score.tally(world) 결과. seedText = 재현용 시드 표기. (㊿-zo 매개변수 이름 t → tl — i18n 의 t 를 가리지 않게) */
+export function drawResults(ctx, world, pal, tl, seedText) {
   const a = world.data.rules.view.arena;
   const h = world.data.rules.hud;
 
@@ -1207,25 +1184,25 @@ export function drawResults(ctx, world, pal, t, seedText) {
 
   const won = world.run !== undefined && world.run.won;
   const timeout = world.run !== undefined && world.run.deathCause === 'timeout';
-  const title = won ? '클리어!' : 'GAME OVER';
+  const title = won ? t('res.clear') : 'GAME OVER';
   text(ctx, world, pal, title, a.x + a.w / 2, a.y + 60, h.fontHeroPx,
     won ? pal.element.normal : pal.threat.enemyBullet, 'center', 700);
   if (!won && timeout) {
-    text(ctx, world, pal, '시간 초과', a.x + a.w / 2, a.y + 92, h.fontBodyPx, pal.hud.textDim, 'center', 500);
+    text(ctx, world, pal, t('res.timeout'), a.x + a.w / 2, a.y + 92, h.fontBodyPx, pal.hud.textDim, 'center', 500);
   }
   // ㊿-u 클리어하면 「클리어!」 아래에 걸린 시간(실제로 플레이한 초 — score.tally().clearSec). 사망한 판엔 없다.
-  if (won && t.clearSec !== null) {
-    text(ctx, world, pal, `클리어 시간 ${clockText(t.clearSec)}`, a.x + a.w / 2, a.y + 92, h.fontBodyPx, pal.hud.textPrimary, 'center', 600);
+  if (won && tl.clearSec !== null) {
+    text(ctx, world, pal, t('res.clearTime', { t: clockText(tl.clearSec) }), a.x + a.w / 2, a.y + 92, h.fontBodyPx, pal.hud.textPrimary, 'center', 600);
   }
 
   const rows = [
-    ['처치', t.kills],
-    ['보스 격파', t.bossClear],
-    ['중간보스', t.midBossClear],
-    ['시간 보너스', t.time],
-    ['런 클리어', t.runClear],
-    [`무피격 ${t.noHitCount}/${world.score.noHit.length}`, t.noHitBonus],
-    ['퍼펙트', t.perfectBonus],
+    [t('res.kills'), tl.kills],
+    [t('res.bosses'), tl.bossClear],
+    [t('res.midBosses'), tl.midBossClear],
+    [t('res.timeBonus'), tl.time],
+    [t('res.runClear'), tl.runClear],
+    [t('res.noHit', { a: tl.noHitCount, b: world.score.noHit.length }), tl.noHitBonus],
+    [t('res.perfect'), tl.perfectBonus],
   ];
   let y = a.y + 140;
   for (let i = 0; i < rows.length; i += 1) {
@@ -1238,13 +1215,13 @@ export function drawResults(ctx, world, pal, t, seedText) {
   }
 
   y += 10;
-  text(ctx, world, pal, `점수 ×${t.scoreMul}`, a.x + a.w - 40, y, h.fontSmallPx, pal.hud.textDim, 'right', 400);
+  text(ctx, world, pal, t('res.scoreMul', { m: tl.scoreMul }), a.x + a.w - 40, y, h.fontSmallPx, pal.hud.textDim, 'right', 400);
   y += 40;
-  text(ctx, world, pal, '총점', a.x + 40, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
-  text(ctx, world, pal, `${t.total}`, a.x + a.w - 40, y, h.fontHeroPx, pal.hud.accent, 'right', 700);
+  text(ctx, world, pal, t('res.total'), a.x + 40, y, h.fontMediumPx, pal.hud.textPrimary, 'left', 700);
+  text(ctx, world, pal, `${tl.total}`, a.x + a.w - 40, y, h.fontHeroPx, pal.hud.accent, 'right', 700);
 
   text(ctx, world, pal, seedText, a.x + a.w / 2, a.y + a.h - 56, h.fontSmallPx, pal.hud.textDim, 'center', 400);
-  text(ctx, world, pal, '[Space/Enter] 재시작   ·   [Esc] 타이틀', a.x + a.w / 2, a.y + a.h - 28,
+  text(ctx, world, pal, t('res.keys'), a.x + a.w / 2, a.y + a.h - 28,
     h.fontSmallPx, pal.hud.textDim, 'center', 400);
 }
 
@@ -1273,7 +1250,8 @@ export function drawTutorial(ctx, world, pal, step) {
   const measure = (t) => ctx.measureText(t).width;
   ctx.font = font(world, h.fontSmallPx, 400);
   const lines = [];
-  if (step !== null) for (let i = 0; i < step.lines.length; i += 1) for (const l of wrapLines(measure, step.lines[i], maxW)) lines.push(l);
+  const src = step === null ? [] : tutorialLines(step);   // ㊿-zo 고른 언어의 줄(한국어 = data/tutorial.json 원문)
+  for (let i = 0; i < src.length; i += 1) for (const l of wrapLines(measure, src[i], maxW)) lines.push(l);
   const mult = step === null ? null : tutorialMultiplier(world);
   const LINE_H = 19;
   const bandH = step === null ? 44 : (26 + lines.length * LINE_H + (mult === null ? 0 : 22) + 12);
@@ -1288,11 +1266,11 @@ export function drawTutorial(ctx, world, pal, step) {
   ctx.strokeRect(a.x + 8, y0, a.w - 16, bandH);
   const cx = a.x + a.w / 2;
   if (step === null) {
-    text(ctx, world, pal, '튜토리얼 완료', cx, y0 + 24, h.fontMediumPx, pal.hud.textPrimary, 'center', 700);
+    text(ctx, world, pal, t('tut.done'), cx, y0 + 24, h.fontMediumPx, pal.hud.textPrimary, 'center', 700);
     ctx.restore();
     return;
   }
-  text(ctx, world, pal, `${tu.i + 1} / ${n}   ${step.title}`, cx, y0 + 16, h.fontSmallPx, pal.hud.accent, 'center', 700);
+  text(ctx, world, pal, `${tu.i + 1} / ${n}   ${tutorialTitle(step)}`, cx, y0 + 16, h.fontSmallPx, pal.hud.accent, 'center', 700);
   let cy = y0 + 38;
   for (let i = 0; i < lines.length; i += 1) { text(ctx, world, pal, lines[i], cx, cy, h.fontSmallPx, pal.hud.textPrimary, 'center'); cy += LINE_H; }
   // ★ ㊷ 살아 있는 배율 표시 — 「지금 내 공격이 저 적에게 몇 배인가」를 문장이 아니라 **숫자로 지금** 말한다.
@@ -1317,9 +1295,10 @@ function tutorialMultiplier(world) {
   if (best === null) return null;
   const m = world.data.elements.matrix[stamp][best.element];
   const label = m === 2 ? '×2' : (m === 0.5 ? '×½' : '×1');
-  const EL_KO = { normal: '무', fire: '불', water: '물', grass: '풀' };
+  //   ㊿-zo 짧은 속성 이름(한국어는 각인 없는 무기를 「무」라 부른다 — 속성 이름표의 「노말」과 다르다)
+  const EL_KEY = { normal: 'tut.el.normal', fire: 'tut.el.fire', water: 'tut.el.water', grass: 'tut.el.grass' };
   return {
-    text: `내 무기 ${EL_KO[stamp]} → 표적 ${EL_KO[best.element]} = 피해 ${label}`,
+    text: t('tut.mult', { a: t(EL_KEY[stamp]), b: t(EL_KEY[best.element]), m: label }),
     color: (pal) => (m === 2 ? pal.element[stamp] : (m === 0.5 ? pal.hud.textDim : pal.hud.textPrimary)),
   };
 }

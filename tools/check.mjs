@@ -59,6 +59,7 @@ import { fileURLToPath } from 'node:url';
 //   그대로 믿으면 아무것도 인증하지 않는다), S61 이 «두 사본이 같은가»만 본다. 조용한 드리프트를 소리나게 만드는 자리다.
 import * as SCHEMA from '../src/core/schema.mjs';
 import { BODY, LOGO, dotScale, dotWidth, unknownChars } from '../src/render/dotfont.js';   // §7.9.1(v1.10 ㊿-z) 도트 폰트 — DOM 을 안 건드리는 순수 모듈이라 여기서 바로 읽는다
+import { UI, CONTENT_EN, PARAM_KO, PARAM_EN, VALUE_KO, VALUE_EN, LANGS } from '../src/render/i18n.js';   // §7.9.3(v1.10 ㊿-zo) 화면 언어의 표 — 순수 모듈(DOM · 저장소를 모른다)
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -96,7 +97,7 @@ const VACUOUS_WATCH = [
   'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S13', 'S14', 'S16',
   'S19', 'S22', 'S23', 'S24', 'S26', 'S27', 'S28', 'S29',
   'S30', 'S31', 'S32', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S41',
-  'S47', 'S49', 'S50', 'S51', 'S54', 'S55', 'S56', 'S57', 'S58', 'S59', 'S60', 'S61', 'S62', 'S63', 'S64', 'S65', 'S66', 'S67', 'S68', 'S69', 'S70', 'REF',
+  'S47', 'S49', 'S50', 'S51', 'S54', 'S55', 'S56', 'S57', 'S58', 'S59', 'S60', 'S61', 'S62', 'S63', 'S64', 'S65', 'S66', 'S67', 'S68', 'S69', 'S70', 'S71', 'REF',
 ];
 // ★ S38(중간보스 이탈)은 v1.3 콘텐츠 게이트(S27~S40) 중 유일하게 VACUOUS_WATCH 에서
 //   빠져 있어, 중간보스 0행이면 EX('S38',0)이 공허 통과했다. §8.9/curve.midBossCount 가
@@ -3475,6 +3476,14 @@ function S59_traits() {
     if (gated && desc.indexOf('조준') < 0) {
       V('S59', `traits[${t.id}].desc 가 무기 조건을 말하지 않는다 — 흡혈이 안 드는 무기가 있는데 카드엔 «조준» 이 없다. 모든 무기로 흡혈되는 것처럼 읽힌다 (§11.6 ②'' · ㊿-zj)`);
     }
+    //  ②''' ★ ㊿-zo 영어 카드도 같은 두 조건을 말한다 — 영어 문장은 데이터가 아니라 src/render/i18n.js 의 CONTENT_EN 에 산다(§7.9.3)
+    const en = isObj(CONTENT_EN.traits) && isObj(CONTENT_EN.traits[t.id]) && typeof CONTENT_EN.traits[t.id].desc === 'string' ? CONTENT_EN.traits[t.id].desc : '';
+    if (num(hr) && en.indexOf(`${Math.round(hr * 100)}%`) < 0) {
+      V('S59', `CONTENT_EN.traits.${t.id}.desc 에 HP 조건 «${Math.round(hr * 100)}%» 가 없다 — 영어 카드가 effect.hpRatio(${hr})와 갈라졌다 (§11.6 ②''' · §7.9.3)`);
+    }
+    if (gated && !/aim/i.test(en)) {
+      V('S59', `CONTENT_EN.traits.${t.id}.desc 가 무기 조건(aim)을 말하지 않는다 — 영어 카드만 보면 모든 무기로 흡혈되는 것처럼 읽힌다 (§11.6 ②''' · §7.9.3)`);
+    }
   }
   for (const t of td.traits) {
     if (!isObj(t) || !isObj(t.effect) || !Array.isArray(t.effect.values)) continue;
@@ -4315,6 +4324,190 @@ function S67_canonPrints() {
 //  ★ 표의 픽 수를 데이터에서 «다시 계산»해 맞춘다. 슬롯·레벨 상한이 바뀌면 여기서 걸린다.
 // ===========================================================================
 // ===========================================================================
+//  S71 — 화면 언어 (§7.9.3 · v1.10 ㊿-zo)
+//  사용자(2026-12-01) 「영어가 default가 되게끔」. 화면 문구는 전부 src/render/i18n.js 를 지난다.
+//  tests/i18n.test.mjs 가 «그린 화면»을 보고, 이 게이트는 «표와 소스»를 본다:
+//   ① UI 표 — 언어마다 같은 키 · 빈 문자열 없음 · 자리표시자 {x} 가 언어 사이에 같다(영어 단수형 «.one» 은 원문의 부분집합이면 된다)
+//   ② 영어 문구(UI · 콘텐츠 · 이름표)에 한글이 없다 — 번역을 잊고 원문을 붙여 넣은 자리
+//   ③ 콘텐츠 — 화면에 나오는 데이터 문구 전부에 영어가 있다 · 튜토리얼 줄 수 = 원문 · 데이터에 없는 id 의 번역(죽은 행) 금지
+//   ④ 소스의 키 — hud.js · main.js 의 문자열 중 UI 표의 이름공간(panel. · card. …)으로 시작하는 것은 전부 표에 있는 키다
+//   ⑤ 화면 코드에 남은 한글 — hud.js · draw.js · main.js 의 문자열(주석 제외)에 한글이 없다.
+//      예외는 개발자 진단뿐(throw new Error · console.*) — 읽는 사람이 만드는 사람이다. 나머지는 영어 화면에 한글로 샌다.
+//   ★ 철사다 — 증명이 아니다. 문자열을 이어 붙여 만든 키는 ④ 가 못 본다(그 자리는 i18n 테스트가 «그린 화면에 {자리표시자}·키가 안 남는다»로 본다).
+// ===========================================================================
+function S71_i18n() {
+  let n = 0;
+  const HANGUL = /[가-힣ㄱ-ㆎ]/;
+  if (!Array.isArray(LANGS) || LANGS.length < 2 || !isObj(UI) || !isObj(UI.en) || !isObj(UI.ko) || !isObj(CONTENT_EN)) {
+    V('S71', 'src/render/i18n.js 의 표(LANGS · UI.en · UI.ko · CONTENT_EN)를 못 읽었다 (§7.9.3)'); EX('S71', 0); return;
+  }
+  const slots = (str) => [...String(str).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+  //  ① 두 언어의 키 · 빈칸 · 자리표시자
+  for (const lang of LANGS) {
+    const tb = UI[lang];
+    if (!isObj(tb)) { V('S71', `UI.${lang} 표가 없다 (§7.9.3 ①)`); continue; }
+    const miss = Object.keys(UI.en).filter((k) => !(k in tb));
+    const extra = Object.keys(tb).filter((k) => !(k in UI.en));
+    if (miss.length) V('S71', `UI.${lang} 에 없는 키 ${miss.length}개 — ${miss.slice(0, 5).join(' · ')} (§7.9.3 ①)`);
+    if (extra.length) V('S71', `UI.${lang} 에만 있는 키 ${extra.length}개 — ${extra.slice(0, 5).join(' · ')} (§7.9.3 ①)`);
+    for (const k of Object.keys(tb)) {
+      n += 1;
+      if (typeof tb[k] !== 'string' || tb[k].trim() === '') { V('S71', `UI.${lang}["${k}"] 가 비었다 (§7.9.3 ①)`); continue; }
+      if (lang === 'ko' || typeof UI.ko[k] !== 'string') continue;
+      const a = slots(tb[k]); const b = slots(UI.ko[k]);
+      const ok = k.endsWith('.one') ? a.every((x) => b.includes(x)) : a.join() === b.join();
+      if (!ok) V('S71', `UI["${k}"] 의 자리표시자가 언어 사이에 다르다 — ${lang} {${a.join(',')}} · ko {${b.join(',')}} (§7.9.3 ①)`);
+    }
+  }
+
+  //  ② 영어 속 한글
+  const enStrings = [];
+  for (const k of Object.keys(UI.en)) enStrings.push([`UI.en["${k}"]`, UI.en[k]]);
+  for (const [k, v] of Object.entries(PARAM_EN || {})) enStrings.push([`PARAM_EN.${k}`, v]);
+  for (const [k, v] of Object.entries(VALUE_EN || {})) enStrings.push([`VALUE_EN.${k}`, v]);
+  const walkEn = (o, path) => {
+    if (typeof o === 'string') { enStrings.push([path, o]); return; }
+    if (Array.isArray(o)) { o.forEach((x, i) => walkEn(x, `${path}[${i}]`)); return; }
+    if (isObj(o)) for (const k of Object.keys(o)) walkEn(o[k], `${path}.${k}`);
+  };
+  walkEn(CONTENT_EN, 'CONTENT_EN');
+  for (const [path, v] of enStrings) {
+    n += 1;
+    if (HANGUL.test(v)) V('S71', `${path} = «${v}» — 영어 문구에 한글이 있다(번역을 잊은 자리) (§7.9.3 ②)`);
+  }
+
+  //  ③ 콘텐츠 번역의 빈칸 · 줄 수 · 죽은 행
+  const need = (group, id, fields, label) => {
+    n += 1;
+    const row = isObj(CONTENT_EN[group]) ? CONTENT_EN[group][id] : undefined;
+    if (!isObj(row)) { V('S71', `CONTENT_EN.${group}.${id} 가 없다 — ${label} 의 영어가 없어 영어 화면에 원문이 뜬다 (§7.9.3 ③)`); return null; }
+    for (const f of fields) {
+      const v = f.split('.').reduce((o, k) => (isObj(o) ? o[k] : undefined), row);
+      if (typeof v !== 'string' || v.trim() === '') V('S71', `CONTENT_EN.${group}.${id}.${f} 가 비었다 — ${label} (§7.9.3 ③)`);
+    }
+    return row;
+  };
+  for (const w of rowsQuiet(D.weapons.weapons)) if (isObj(w)) need('weapons', w.id, ['name', 'desc', 'evo.name', 'evo.desc'], `무기 ${w.id}`);
+  for (const p of rowsQuiet(D.passives.passives)) if (isObj(p)) need('passives', p.id, ['name', 'desc'], `패시브 ${p.id}`);
+  for (const t of rowsQuiet(D.traits.traits)) if (isObj(t)) need('traits', t.id, ['name', 'desc'], `특성 ${t.id}`);
+  for (const b of rowsQuiet(D.bosses.bosses)) if (isObj(b) && (b.tier === 'stage' || b.tier === 'final')) need('bosses', b.id, ['name'], `보스 ${b.id}(강림 배너)`);
+  for (const st of rowsQuiet(D.stages.stages)) if (isObj(st)) need('stages', st.id, ['name'], `스테이지 ${st.id}`);
+  for (const step of rowsQuiet(D.tutorial && D.tutorial.steps)) {
+    if (!isObj(step)) continue;
+    const row = need('tutorial', step.id, ['title'], `튜토리얼 ${step.id}`);
+    if (row === null) continue;
+    const a = Array.isArray(row.lines) ? row.lines : null;
+    if (a === null || !Array.isArray(step.lines) || a.length !== step.lines.length) {
+      V('S71', `CONTENT_EN.tutorial.${step.id}.lines 줄 수 ${a === null ? '?' : a.length} ≠ 원문 ${Array.isArray(step.lines) ? step.lines.length : '?'} — minSec ≥ 줄 수(§6.7)가 언어마다 갈린다 (§7.9.3 ③)`);
+    } else {
+      a.forEach((l, i) => { if (typeof l !== 'string' || l.trim() === '') V('S71', `CONTENT_EN.tutorial.${step.id}.lines[${i}] 가 비었다 (§7.9.3 ③)`); });
+    }
+  }
+  const fb = isObj(D.meta) && isObj(D.meta.draft) && isObj(D.meta.draft.fallback) ? D.meta.draft.fallback : null;
+  if (fb !== null) need('fallback', fb.id, ['name'], '보급 카드');
+  const ids = {
+    weapons: rowsQuiet(D.weapons.weapons).map((x) => x && x.id),
+    passives: rowsQuiet(D.passives.passives).map((x) => x && x.id),
+    traits: rowsQuiet(D.traits.traits).map((x) => x && x.id),
+    bosses: rowsQuiet(D.bosses.bosses).filter((x) => isObj(x) && (x.tier === 'stage' || x.tier === 'final')).map((x) => x.id),
+    stages: rowsQuiet(D.stages.stages).map((x) => x && x.id),
+    tutorial: rowsQuiet(D.tutorial && D.tutorial.steps).map((x) => x && x.id),
+    fallback: fb !== null ? [fb.id] : [],
+  };
+  for (const g of Object.keys(CONTENT_EN)) {
+    if (!(g in ids)) { V('S71', `CONTENT_EN.${g} — 모르는 묶음이다(화면이 읽지 않는 표) (§7.9.3 ③)`); continue; }
+    for (const id of Object.keys(CONTENT_EN[g])) {
+      n += 1;
+      if (ids[g].indexOf(id) < 0) V('S71', `CONTENT_EN.${g}.${id} — 데이터에 없는(또는 화면에 안 나오는) id 의 번역 = 죽은 행. 이름이 바뀌었으면 번역도 옮겨라 (§7.9.3 ③)`);
+    }
+  }
+
+  //  ④ ⑤ 소스 — 문자열 리터럴을 줍는다(주석은 걷고, 템플릿의 ${…} 안 문자열도 줍는다). 정규식 리터럴은 «앞 글자»로 나눗셈과 가른다.
+  function lex(src) {
+    const lits = [];
+    const N = src.length;
+    let i = 0; let line = 1; let last = ''; let tail = '';
+    const OPS = '(,=:[!&|?{};+-*%<>~^';
+    const regexOk = () => last === '' || OPS.includes(last) || /(^|[^\w$])(return|typeof|case|throw|new|in|of|else|do|void|delete)$/.test(tail);
+    const eat = (c) => { if (!/\s/.test(c)) { last = c; tail = (tail + c).slice(-12); } else tail += ' '; };
+    function str(q) {
+      const at = line;
+      let buf = '';
+      i += 1;
+      while (i < N) {
+        const c = src[i];
+        if (c === '\\') { if (src[i + 1] === '\n') line += 1; buf += src[i + 1] || ''; i += 2; continue; }
+        if (c === q) { i += 1; break; }
+        if (c === '\n') line += 1;
+        if (q === '`' && c === '$' && src[i + 1] === '{') {
+          buf += '·';
+          i += 2;
+          let depth = 1;
+          while (i < N && depth > 0) {
+            const d = src[i];
+            if (d === "'" || d === '"' || d === '`') { str(d); continue; }
+            if (d === '\n') line += 1;
+            if (d === '{') depth += 1; else if (d === '}') depth -= 1;
+            i += 1;
+          }
+          continue;
+        }
+        buf += c;
+        i += 1;
+      }
+      lits.push({ text: buf, line: at });
+      last = q; tail = (tail + q).slice(-12);
+    }
+    while (i < N) {
+      const c = src[i]; const d = src[i + 1];
+      if (c === '/' && d === '/') { while (i < N && src[i] !== '\n') i += 1; continue; }
+      if (c === '/' && d === '*') { i += 2; while (i < N && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') line += 1; i += 1; } i += 2; continue; }
+      if (c === "'" || c === '"' || c === '`') { str(c); continue; }
+      if (c === '/' && regexOk()) {
+        let cls = false;
+        i += 1;
+        while (i < N && src[i] !== '\n') {
+          const e = src[i];
+          if (e === '\\') { i += 2; continue; }
+          if (e === '[') cls = true; else if (e === ']') cls = false;
+          i += 1;
+          if (e === '/' && !cls) break;
+        }
+        last = ')'; tail = (tail + ')').slice(-12);
+        continue;
+      }
+      if (c === '\n') line += 1;
+      eat(c);
+      i += 1;
+    }
+    return lits;
+  }
+  const spaces = new Set(Object.keys(UI.en).map((k) => k.split('.')[0]));
+  const KEYLIKE = /^[a-z][A-Za-z]*(\.[A-Za-z0-9]+)+$/;
+  const DEV = /throw new Error\(|console\.(warn|error|log|info|debug)\(/;
+  for (const parts of [['src', 'render', 'hud.js'], ['src', 'render', 'draw.js'], ['src', 'main.js']]) {
+    const fp = join(ROOT, ...parts);
+    const rel = parts.join('/');
+    if (!existsSync(fp)) { V('S71', `${rel} 가 없다 (§7.9.3)`); continue; }
+    const src = readFileSync(fp, 'utf8');
+    const srcLines = src.split('\n');
+    const lits = lex(src);
+    if (lits.length < 20) V('S71', `${rel} 에서 문자열을 ${lits.length}개밖에 못 찾았다 — 훑기가 깨졌다 (§7.9.3)`);
+    for (const l of lits) {
+      n += 1;
+      if (KEYLIKE.test(l.text) && spaces.has(l.text.split('.')[0]) && !(l.text in UI.en)) {
+        V('S71', `${rel}:${l.line} 의 «${l.text}» — UI 표에 없는 키다(화면에 키가 그대로 뜬다) (§7.9.3 ④)`);
+      }
+      if (HANGUL.test(l.text) && !DEV.test(srcLines[l.line - 1] || '')) {
+        V('S71', `${rel}:${l.line} 의 «${l.text.slice(0, 40)}» — 화면 코드에 한글 문자열이 남았다. 영어 화면에 그대로 샌다 — src/render/i18n.js 로 옮겨라(개발자 진단 throw · console 만 예외) (§7.9.3 ⑤)`);
+      }
+    }
+  }
+  EX('S71', n);
+}
+
+// ===========================================================================
 //  S69 — 배속의 «문» (§6.1 · v1.10 ㊿-ze3)
 //  정본 §6.1 은 「tickDur = 1000 / (TICK_HZ × speed) — 배속이 코드에 존재하는 정확히 1곳」이라 못박는다.
 //  실제로는 startRun 과 startTutorial 이 같은 식을 따로 적어 **두 곳**이었다. 한 곳(tickDurFor)으로 합쳤고
@@ -4676,29 +4869,38 @@ function S65_bounceWalls() {
 }
 
 function S45_draftParamLabels() {
-  const hudPath = join(ROOT, 'src', 'render', 'hud.js');
-  if (!existsSync(hudPath)) { V('S45', 'src/render/hud.js 가 없다'); return; }
-  const src = readFileSync(hudPath, 'utf8');
-  const m = src.match(/const PARAM_KO = \{([\s\S]*?)\n\};/);
-  if (m === null) { V('S45', 'src/render/hud.js 에서 PARAM_KO 표를 찾지 못했다 — 이름이 바뀌었으면 이 게이트도 함께 고쳐라'); return; }
-  const known = new Set();
-  const re = /(\w+)\s*:/g;
-  let hit = re.exec(m[1]);
-  while (hit !== null) { known.add(hit[1]); hit = re.exec(m[1]); }
+  //  ㊿-zo — 이름표는 src/render/i18n.js 가 언어마다 한 벌씩 갖는다(PARAM_KO · PARAM_EN). 소스를 정규식으로 긁던 것을 모듈 import 로 바꿨다
+  //    (이 게이트가 표를 «검사»하는 것이지 표를 «쓰는» 것이 아니다 — 데이터의 키가 표에 있는가만 본다. S61 의 «표가 표를 검사» 와 다르다).
+  const tables = { ko: PARAM_KO, en: PARAM_EN };
+  for (const lang of Object.keys(tables)) {
+    if (!isObj(tables[lang])) { V('S45', `src/render/i18n.js 에 PARAM_${lang.toUpperCase()} 표가 없다 — 이름이 바뀌었으면 이 게이트도 함께 고쳐라`); return; }
+  }
+  const values = { ko: VALUE_KO, en: VALUE_EN };
   for (const w of rowsQuiet(D.weapons.weapons)) {
     if (!isObj(w)) continue;
     const seen = new Set();
+    const strVals = new Set();
+    const note = (o) => { for (const k of Object.keys(o)) { seen.add(k); if (typeof o[k] === 'string') strVals.add(o[k]); } };
+    if (isObj(w.base)) for (const k of Object.keys(w.base)) if (typeof w.base[k] === 'string') strVals.add(w.base[k]);
     for (const lv of (Array.isArray(w.levels) ? w.levels : [])) {
-      if (isObj(lv)) for (const k of Object.keys(lv)) seen.add(k);
+      if (isObj(lv)) note(lv);
     }
     if (isObj(w.evolution) && isObj(w.evolution.params)) {
       for (const k of Object.keys(w.evolution.params)) {
         if (typeof w.evolution.params[k] !== 'boolean') seen.add(k);
       }
     }
-    for (const k of seen) {
-      if (!known.has(k)) {
-        V('S45', `weapons[${w.id}] 의 파라미터 "${k}" 에 한글 이름표가 없다 — 드래프트 카드에 코드 식별자가 그대로 뜬다 (src/render/hud.js PARAM_KO, §11.1)`);
+    for (const lang of Object.keys(tables)) {
+      for (const k of seen) {
+        if (typeof tables[lang][k] !== 'string' || tables[lang][k] === '') {
+          V('S45', `weapons[${w.id}] 의 파라미터 "${k}" 에 ${lang} 이름표가 없다 — 드래프트 카드에 코드 식별자가 그대로 뜬다 (src/render/i18n.js PARAM_${lang.toUpperCase()}, §11.1 · §7.9.3)`);
+        }
+      }
+      //  문자열 값(조준 방식 targetMode)은 값 자체가 화면에 뜬다(「조준 무작위 → 적이 몰린 곳」) — 그 이름도 두 벌이어야 한다(㊿-r · ㊿-zo)
+      for (const v of strVals) {
+        if (typeof values[lang][v] !== 'string' || values[lang][v] === '') {
+          V('S45', `weapons[${w.id}] 의 문자열 값 "${v}" 에 ${lang} 이름이 없다 — 카드에 원문 식별자가 뜬다 (src/render/i18n.js VALUE_${lang.toUpperCase()}, §11.1)`);
+        }
       }
     }
   }
@@ -5136,7 +5338,7 @@ function print() {
     return 1;
   }
   line();
-  line('✓ 전 정적 게이트 통과 (S1~S70 · S20·S33·S40·S46·S48·S52·S53 은 삭제)');
+  line('✓ 전 정적 게이트 통과 (S1~S71 · S20·S33·S40·S46·S48·S52·S53 은 삭제)');
   line();
   return 0;
 }
@@ -5213,6 +5415,7 @@ function main() {
   S68_growthBudget();        // §11.1 v1.10 ㊿-ze 성장 예산 «산문 표» ↔ data — S67 의 정의역 밖이라 12년 묵은 수치가 살아 있었다
   S69_speedDoor();           // §6.1 v1.10 ㊿-ze3 배속이 코드에 존재하는 «정확히 1곳»
   S70_menuBackground();      // §7.9.2 v1.10 ㊿-zi 메뉴 배경의 배선(별 흐름 · panelBg 바탕 · 화면 전체 · 크레딧)
+  S71_i18n();                // §7.9.3 v1.10 ㊿-zo 화면 언어 — 두 언어의 키 · 콘텐츠 번역의 빈칸 · 영어 속 한글 · 화면 코드에 남은 한글 · t('키') 의 존재
   S66_dotFont();             // §7.9.1 v1.10 ㊿-z 도트 폰트 — 글자판이 격자를 지키고 · 제목판이 제목과 정확히 맞고 · 가장 작은 글자도 minPx 이상
   S51_visibleDamage();       // §8.20 v1.8 가시 피해
 

@@ -13,7 +13,8 @@
  *   넓고 윈도(맑은 고딕 ≈ 1em)에 가깝다 — 어느 기기에서도 넘치지 않아야 하므로 넓은 쪽으로 잰다.
  *   ★ 데이터 문구가 바뀌어도(무기·패시브·특성 desc · 레벨 표) 이 검사가 같이 돈다 → 다음 넘침은 플레이 전에 잡힌다.
  */
-import { suite, test, assert, loadData } from '../tools/test.mjs';
+import { suite, test, assert, loadData, inLang } from '../tools/test.mjs';
+import { LANGS } from '../src/render/i18n.js';
 import { createWorld, giveWeapon, applyTrait } from '../src/core/state.js';
 import { weapons } from '../src/core/weapons/index.js';
 import { enemies } from '../src/core/enemies.js';
@@ -134,23 +135,27 @@ function allCards() {
 }
 
 suite('cards — §11.1 ㊿-zl 어떤 카드의 어떤 글줄도 카드 상자를 넘지 않는다 (전수)', () => {
-  test('나올 수 있는 카드 전부 — 가로(좌우 4px 안) · 세로(바닥 4px 위)', () => {
-    const fails = [];
-    let cards = 0;
-    let lines = 0;
-    for (const [name, prep, make] of allCards()) {
-      const w = prep();
-      const r = overflowsOf(w, make());
-      cards += 1;
-      lines += r.lines;
-      for (const b of r.bad) fails.push(`${name}: ${b}`);
-    }
-    assert.eq(fails.length, 0, `넘친 글줄 ${fails.length}개 — ${fails.slice(0, 6).join(' | ')}`);
-    assert.gt(cards, 100, `검사한 카드 ${cards}장 (vacuous 아님 — ㊿-zn 무기 4단계 · 패시브 3단계 · 속성 카드 2단계)`);
-    assert.gt(lines, 700, `검사한 글줄 ${lines}줄 (vacuous 아님)`);
-  });
+  //   ㊿-zo — 언어마다 한 번씩. 영어는 글자 수가 많아 줄이 늘고(세로), 한국어는 글자가 넓다(가로) — 둘 다 같은 상자 안이어야 한다.
+  for (const lang of LANGS) {
+    test(`나올 수 있는 카드 전부 — 가로(좌우 4px 안) · 세로(바닥 4px 위) — ${lang}`, inLang(lang, () => {
+      const fails = [];
+      let cards = 0;
+      let lines = 0;
+      for (const [name, prep, make] of allCards()) {
+        const w = prep();
+        const r = overflowsOf(w, make());
+        cards += 1;
+        lines += r.lines;
+        for (const b of r.bad) fails.push(`${name}: ${b}`);
+      }
+      assert.eq(fails.length, 0, `[${lang}] 넘친 글줄 ${fails.length}개 — ${fails.slice(0, 6).join(' | ')}`);
+      assert.gt(cards, 100, `검사한 카드 ${cards}장 (vacuous 아님 — ㊿-zn 무기 4단계 · 패시브 3단계 · 속성 카드 2단계)`);
+      assert.gt(lines, 700, `검사한 글줄 ${lines}줄 (vacuous 아님)`);
+    }));
+  }
 
-  test('한 줄로 쓰던 글줄이 넘치면 줄이거나 줄을 바꾼다 — 잘리지도, 밖으로 나가지도 않는다', () => {
+  //   ㊿-zo 한국어 — 이 검사의 «긴 이름»은 카드가 실어 온 이름(c.name = 데이터 원문)이다. 영어는 특성 id 로 번역을 찾으므로 그 이름을 안 쓴다.
+  test('한 줄로 쓰던 글줄이 넘치면 줄이거나 줄을 바꾼다 — 잘리지도, 밖으로 나가지도 않는다', inLang('ko', () => {
     // 일부러 아주 긴 특성 이름을 만든다(제목은 한 줄로 그리던 자리다)
     const w = mkW();
     const t = w.data.traits.traits[0];
@@ -167,7 +172,7 @@ suite('cards — §11.1 ㊿-zl 어떤 카드의 어떤 글줄도 카드 상자�
     for (const word of long.split(' ')) assert.ok(joined.includes(word), `글자를 잃지 않는다: 「${word}」`);
     const minPx = w.data.rules.visual.text.minPx;
     for (const r of rec.texts) assert.ok(r.px >= minPx, `«${r.t}» ${r.px}px ≥ visual.text.minPx ${minPx}`);
-  });
+  }));
 });
 
 suite('cards — ㊿-zl 흡혈 카드의 증분 줄 (사용자 제보 2026-10-10)', () => {
@@ -180,7 +185,7 @@ suite('cards — ㊿-zl 흡혈 카드의 증분 줄 (사용자 제보 2026-10-10
     return rec.texts.map((r) => r.t);
   };
 
-  test('강화 카드의 증분 줄은 «값 → 값» 만 — 조건을 양쪽에 되풀이하지 않는다 · 조건은 설명 문장이 말한다', () => {
+  test('강화 카드의 증분 줄은 «값 → 값» 만 — 조건을 양쪽에 되풀이하지 않는다 · 조건은 설명 문장이 말한다', inLang('ko', () => {
     const w = mkW();
     const t = w.data.traits.traits.find((x) => x.id === 'lifesteal');
     const v = t.effect.values;
@@ -190,9 +195,24 @@ suite('cards — ㊿-zl 흡혈 카드의 증분 줄 (사용자 제보 2026-10-10
     assert.ok(got.includes(want), `증분 줄 = 「${want}」 (${got.filter((s) => s.includes('→')).join(' | ')})`);
     assert.eq(got.some((s) => s.includes('→') && s.includes('조준')), false, '증분 줄에 조건(조준 무기)이 없다');
     assert.ok(got.join(' ').includes('조준'), '조건은 설명 문장(desc)으로 카드에 남는다');
-  });
+  }));
 
-  test('HUD 좌 패널의 특성 줄은 그대로 조건을 단다 — 「1.5% (HP 50%↓ · 조준 무기)」 (㊿-zj)', () => {
+  test('㊿-zo 영어도 같다 — 증분 줄은 «값 → 값» · 조건(HP 비율 · 직접 조준하는 무기)은 설명 문장이 말한다', inLang('en', () => {
+    const w = mkW();
+    const t = w.data.traits.traits.find((x) => x.id === 'lifesteal');
+    const v = t.effect.values;
+    const pct = (x) => `${Math.round(x * 10000) / 100}%`;
+    const got = texts(w, { category: 'trait', key: 'x', traitId: t.id, name: t.name, desc: t.desc, kind: t.effect.kind, level: 1, from: v[0], to: v[1], weight: 1 });
+    const want = `${pct(v[0])} → ${pct(v[1])}`;
+    assert.ok(got.includes(want), `증분 줄 = 「${want}」 (${got.filter((s) => s.includes('→')).join(' | ')})`);
+    assert.eq(got.some((s) => s.includes('→') && /aim/i.test(s)), false, '증분 줄에 조건이 없다');
+    const joined = got.join(' ');
+    assert.ok(/aim/i.test(joined), `무기 조건(aim)이 설명 문장으로 카드에 남는다 (${joined})`);
+    assert.ok(joined.includes(`${Math.round(t.effect.hpRatio * 100)}%`), 'HP 조건도 설명 문장에 있다');
+    assert.eq(/[\uAC00-\uD7A3]/.test(joined), false, `영어 카드에 한글이 없다 (${joined})`);
+  }));
+
+  test('HUD 좌 패널의 특성 줄은 그대로 조건을 단다 — 「1.5% (HP 50%↓ · 조준 무기)」 (㊿-zj)', inLang('ko', () => {
     const w = mkW();
     const d = w.data.traits;
     for (let i = 0; i < d.maxLevel; i += 1) applyTrait(w, 'lifesteal');
@@ -202,5 +222,17 @@ suite('cards — ㊿-zl 흡혈 카드의 증분 줄 (사용자 제보 2026-10-10
     const line = rec.texts.map((r) => r.t).find((s) => s.includes('조준 무기'));
     assert.ok(line !== undefined, 'HUD 에 흡혈 조건 줄이 있다');
     assert.ok(line.includes(`HP ${Math.round(t.effect.hpRatio * 100)}%↓`), `HP 조건은 effect.hpRatio 에서 읽는다 (${line})`);
-  });
+  }));
+
+  test('㊿-zo 영어 HUD 의 특성 줄도 조건을 단다 — 「1.5% (HP ≤50% · aimed weapons)」', inLang('en', () => {
+    const w = mkW();
+    const d = w.data.traits;
+    for (let i = 0; i < d.maxLevel; i += 1) applyTrait(w, 'lifesteal');
+    const t = d.traits.find((x) => x.id === 'lifesteal');
+    const { ctx, rec } = recordingCtx();
+    drawPanels(ctx, w, resolvePalette(w.data.rules));
+    const line = rec.texts.map((r) => r.t).find((s) => s.includes('aimed weapons'));
+    assert.ok(line !== undefined, 'HUD 에 흡혈 조건 줄이 있다');
+    assert.ok(line.includes(`HP ≤${Math.round(t.effect.hpRatio * 100)}%`), `HP 조건은 effect.hpRatio 에서 읽는다 (${line})`);
+  }));
 });
