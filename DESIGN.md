@@ -28,7 +28,7 @@
 | 데이터 (`data/*.json` 11종) | ✅ 완료 — 빈칸 0 |
 | 게임 코드 (`src/` 38파일) | ✅ 완료 — 브라우저 플레이 가능 |
 | 정적 검증 (`tools/check.mjs`) | ✅ exit 0 — VIOLATION 0 · CANON 0 · AMBIGUOUS 0 · STUB 19 · SKIP 0 |
-| 단위 테스트 (`tools/test.mjs`) | ✅ 601 / 601 |
+| 단위 테스트 (`tools/test.mjs`) | ✅ 607 / 607 |
 | 밸런싱 시뮬 (`tools/sim.mjs`) | ✅ 동작 — 헤드리스 셀프플레이(`src/core/bot.js`) |
 | 화면 언어 (§7.9.3) | ✅ 영어(기본) · 한국어 — 옵션에서 ← → · `src/render/i18n.js` |
 
@@ -67,5 +67,5 @@ python3 -m http.server 8000   # 저장소 루트에서 → http://localhost:8000
 
 ```bash
 node tools/check.mjs   # 정적 게이트 전수(S1~S71) — 데이터가 정본을 지키는지
-node tools/test.mjs    # 단위 테스트 601개 — 코드가 계약을 지키는지
+node tools/test.mjs    # 단위 테스트 607개 — 코드가 계약을 지키는지
 ```

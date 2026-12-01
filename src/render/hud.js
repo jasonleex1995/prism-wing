@@ -840,7 +840,7 @@ function paramsAt(def, level) {
  *   markArrays: 좌표 배열(배치)을 「배치 변경」으로 보일지 — 진화 카드는 줄이 귀해서 뺀다(㊿-r).
  *   문자열 값(조준 방식)은 valueLabel 로 이름을 붙인다 — 바라지 Lv8 의 randomInArena → densest 가 원문으로 뜨지 않게.
  */
-function levelGains(def, from, to, max, markArrays) {
+function levelGains(def, from, to, max, markArrays, rateKey) {
   const out = [];
   const changed = def.levels[to - 1];
   if (!changed) return out;
@@ -848,7 +848,9 @@ function levelGains(def, from, to, max, markArrays) {
   const keys = Object.keys(changed);
   for (let i = 0; i < keys.length && out.length < max; i += 1) {
     const k = keys[i];
-    const label = paramLabel(k);
+    //   ㊿-zq 그 무기의 rateKey(오버클럭이 줄이는 값)는 키 이름과 상관없이 「공격 주기」 — 새 무기 카드 · 오버클럭 설명과 같은 말.
+    //     예전엔 같은 값이 무기마다 발사 주기 · 재타격 간격(오빗·빔) · 위성 주기 · 폭발 주기로 불렸다. 재타격 간격은 rateKey 가 아닐 때(리턴·핀볼)만 남는다.
+    const label = k === rateKey ? t('stat.attackInterval') : paramLabel(k);
     if (Array.isArray(changed[k])) { if (markArrays) out.push(t('gain.changed', { label })); continue; }
     const u = unitOf(k);
     out.push(`${label} ${valueText(before[k])}${u} → ${valueText(changed[k])}${u}`);
@@ -856,10 +858,17 @@ function levelGains(def, from, to, max, markArrays) {
   return out;
 }
 
+/** ㊿-zq 그 무기에서 오버클럭이 줄이는 키(rules.passiveHooks[family].rateKey) — 없으면 null(펄스필드). */
+function rateKeyOf(world, def) {
+  const hk = world.data.rules.passiveHooks[def.family];
+  return hk && hk.rateKey ? hk.rateKey : null;
+}
+
 /** ㊿-r — 진화 카드는 «진화도 레벨업»(Lv7 → Lv8)이다: 같은 순간 들어오는 그 레벨 칸의 수치. 진화 카드가 아니면 빈 배열. */
 function evolutionLevelGains(world, c) {
   if (c.category !== 'weaponLevel' || !c.isEvolution) return [];
-  return levelGains(world.weaponDefs[c.weaponId], c.from, c.to, 5, false);   // ㊿-zn 진화 칸도 옛 세 칸(6·7·8)을 합친다
+  const def = world.weaponDefs[c.weaponId];
+  return levelGains(def, c.from, c.to, 5, false, rateKeyOf(world, def));   // ㊿-zn 진화 칸도 옛 세 칸(6·7·8)을 합친다
 }
 
 /**
@@ -916,7 +925,7 @@ function cardDelta(world, c) {
       return out;
     }
     //   ★ ㊿-zm·㊿-zn — 한 칸이 옛 여러 칸을 합쳐 바뀌는 수치가 최대 5개다(리턴 Lv2 등). 다 보인다 — 숨기면 카드가 덜 말한다.
-    return levelGains(def, c.from, c.to, 5, true);
+    return levelGains(def, c.from, c.to, 5, true, rateKeyOf(world, def));
   }
   if (c.category === 'newWeapon') {
     // §11.1(v1.7) — 무기마다 다른 이름으로 다른 줄이 뜨면 세 장을 나란히 못 읽는다(플레이 피드백:
@@ -934,7 +943,7 @@ function cardDelta(world, c) {
     if (hk && hk.rateKey) used[hk.rateKey] = 1;
     if (hk && hk.countKey) used[hk.countKey] = 1;
     if (b.dmg !== undefined) out.push(t('gain.dmg', { v: num(b.dmg) }));
-    if (rate !== undefined) out.push(t('gain.rate', { v: num(rate) }));
+    if (rate !== undefined) out.push(`${t('stat.attackInterval')} ${num(rate)}${unitOf(hk.rateKey)}`);   // ㊿-zq 레벨업 줄 · 오버클럭 설명과 같은 이름
     if (cnt !== undefined) out.push(t('gain.count', { v: num(cnt) }));
     // ★ 세 항이 다 있는 무기가 기준이다. 없는 항을 «—»로 채우면 세 줄이 통째로 비어
     //   아무 정보도 없는 카드가 나온다(펄스필드는 피해도 주기도 발사체도 없다).
@@ -1295,10 +1304,9 @@ function tutorialMultiplier(world) {
   if (best === null) return null;
   const m = world.data.elements.matrix[stamp][best.element];
   const label = m === 2 ? '×2' : (m === 0.5 ? '×½' : '×1');
-  //   ㊿-zo 짧은 속성 이름(한국어는 각인 없는 무기를 「무」라 부른다 — 속성 이름표의 「노말」과 다르다)
-  const EL_KEY = { normal: 'tut.el.normal', fire: 'tut.el.fire', water: 'tut.el.water', grass: 'tut.el.grass' };
+  //   ㊿-zq 속성은 속성 이름표 그대로다(각인 없는 무기 = 노말). 옛 한국어는 여기서만 「무」라 불러 다른 화면의 「노말」과 갈렸다.
   return {
-    text: t('tut.mult', { a: t(EL_KEY[stamp]), b: t(EL_KEY[best.element]), m: label }),
+    text: t('tut.mult', { a: elementName(stamp), b: elementName(best.element), m: label }),
     color: (pal) => (m === 2 ? pal.element[stamp] : (m === 0.5 ? pal.hud.textDim : pal.hud.textPrimary)),
   };
 }

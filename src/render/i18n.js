@@ -67,7 +67,7 @@ const UI_EN = {
   'perf.measuring': 'PERF — measuring',
   'perf.line1': 'PERF {fps}fps · p50 {p50} · p95 {p95} · max {max}ms',
   'perf.line2': 'Logic {la}(max {lm}) · Draw {ra}(max {rm}) ms',
-  'perf.line3': 'Hitches {n} · Foes {e} · Shots {eb}/{pb} · Orbs {o}',
+  'perf.line3': 'Hitches {n} · Foes {e} · Bullets {eb}/{pb} · Orbs {o}',
   'perf.hitch': '#{n} {where} {ms}ms logic {st} draw {rd}{gc}',
 
   // 아레나 띠
@@ -78,7 +78,7 @@ const UI_EN = {
   'panel.matrix': 'Matchup Chart',
   'panel.traits': 'Boss Traits',
   'panel.stance': 'Stance',
-  'panel.invest': 'Element Levels',
+  'panel.invest': 'Element Boosts',   // ㊿-zq 카드 칩 「Element boost」와 같은 말(원문은 둘 다 「속성 투자」)
   'panel.weapons': 'Weapon Slots',
   'panel.passives': 'Passive Slots',
   'trait.ready': 'Ready',
@@ -107,7 +107,7 @@ const UI_EN = {
   'passive.noEffect': 'No effect on your current weapons',
 
   // 드래프트
-  'draft.hint': '1 / 2 / 3 Pick   ←→ Move   Space/Enter Confirm',
+  'draft.hint': '1 / 2 / 3 Pick   ←→ Cursor   Space/Enter Confirm',   // ㊿-zq 원문 「커서」 — 「Move」는 기체 이동과 겹쳤다
   'draft.hintAuto': 'Demo — the bot is choosing',
   'draft.queued': 'Pending level-ups',
   'cat.newElement': 'New element weapon',
@@ -118,7 +118,7 @@ const UI_EN = {
   'cat.evoNeutral': 'Neutral weapon evolution',
   'cat.element': 'Element boost',
   'cat.passive': 'Passive',
-  'cat.resupply': 'Supply',
+  'cat.resupply': 'Resupply',   // ㊿-zq 카드 제목(보급 카드 이름)과 같은 말
   'cat.trait': 'Boss trait',
   'card.evoOf': '{name} EVO · {range}',   // 무기 슬롯의 「EVO 3/4」와 같은 말 — 「… evolution · …」은 긴 이름에서 줄을 하나 더 먹었다
   'card.evoGains': 'Lv.{lv} level-up',
@@ -134,10 +134,12 @@ const UI_EN = {
   'card.traitUp': 'Boss trait · Lv.{from} → {to}',
 
   // 증분 줄(§11.1.1)
+  //   ㊿-zq «오버클럭이 줄이는 값»(그 무기의 rateKey)의 이름 — 새 무기 카드 · 레벨업 줄 · 오버클럭 설명이 전부 이 말을 쓴다.
+  //   「Fire interval」이 아닌 이유: Fire 는 속성 이름이고(같은 화면에 「Fire Boost」), 오빗·노바는 쏘지 않는다.
+  'stat.attackInterval': 'Attack interval',
   'gain.changed': '{label} changed',
   'gain.vsElement': '×{m} vs {el} enemies',
   'gain.dmg': 'Damage {v}',
-  'gain.rate': 'Attack interval {v}s',
   'gain.count': 'Projectiles {v}',
   'unit.sec': 's',
   'unit.degPerSec': '°/s',
@@ -163,10 +165,6 @@ const UI_EN = {
   // 튜토리얼
   'tut.done': 'Tutorial complete',
   'tut.mult': 'Your weapon {a} → Target {b} = Damage {m}',
-  'tut.el.normal': 'Normal',
-  'tut.el.fire': 'Fire',
-  'tut.el.water': 'Water',
-  'tut.el.grass': 'Grass',
 };
 
 /** ★ 한국어 = ㊿-zn 까지 hud.js · main.js 에 박혀 있던 원문 그대로(글자 하나 바꾸지 않았다). */
@@ -244,10 +242,10 @@ const UI_KO = {
   'card.traitNew': '보스 특성 · 런 내내',
   'card.traitUp': '보스 특성 · Lv.{from} → {to} 강화',
 
+  'stat.attackInterval': '공격 주기',
   'gain.changed': '{label} 변경',
   'gain.vsElement': '{el} 적에게 ×{m}',
   'gain.dmg': '피해 {v}',
-  'gain.rate': '공격 주기 {v}초',
   'gain.count': '발사체 수 {v}',
   'unit.sec': '초',
   'unit.degPerSec': '°/초',
@@ -270,11 +268,7 @@ const UI_KO = {
   'res.keys': '[Space/Enter] 재시작   ·   [Esc] 타이틀',
 
   'tut.done': '튜토리얼 완료',
-  'tut.mult': '내 무기 {a} → 표적 {b} = 피해 {m}',
-  'tut.el.normal': '무',
-  'tut.el.fire': '불',
-  'tut.el.water': '물',
-  'tut.el.grass': '풀',
+  'tut.mult': '내 무기 {a} → 표적 {b} = 피해 {m}',   // ㊿-zq 속성은 속성 이름표 그대로(각인 없는 무기 = 「노말」 — 옛 「무」는 다른 곳의 「노말」과 갈렸다)
 };
 
 export const UI = { en: UI_EN, ko: UI_KO };
@@ -303,7 +297,7 @@ export function elementName(e) {
 //   ★ ㊿-zo 전까지 hud.js 의 PARAM_KO 였다. 한국어 값은 옮겨 온 그대로다.
 // ---------------------------------------------------------------------------
 export const PARAM_KO = {
-  dmg: '피해', cooldownSec: '발사 주기', count: '발사체 수', spreadDeg: '산포',
+  dmg: '피해', cooldownSec: UI_KO['stat.attackInterval'], count: '발사체 수', spreadDeg: '산포',   // ㊿-zq 발사 주기 → 공격 주기(오버클럭이 줄이는 값의 이름 하나)
   burstCount: '연사', pierce: '관통', hitCooldownSec: '재타격 간격',
   projSpeed: '탄속', projRadius: '탄 크기', lifetimeSec: '지속',
   rangePx: '사거리', beamWidthPx: '빔 폭', arcDeg: '부채각', radius: '반경',
@@ -313,7 +307,7 @@ export const PARAM_KO = {
   turnRateDegSec: '선회', acquireRadius: '포착 반경', retargetSec: '재조준',
   strikesPerVolley: '포격 수', strikeIntervalSec: '포격 간격', targetMode: '조준',
   droneCount: '위성 수', droneFireSec: '위성 주기', droneRangePx: '위성 사거리',
-  anchorOffsets: '배치', actionSlowSec: '행동 감속', slowSec: '감속', bounceLeft: '벽 반사',
+  anchorOffsets: '배치', actionSlowSec: '사격 감속', slowSec: '감속', bounceLeft: '벽 반사',   // ㊿-zq 행동 감속 → 사격 감속(노바 설명 「적의 사격을 늦춘다」와 같은 말 — 실제로 적의 발사 주기를 늦춘다)
   // ㉟ 신설 5종
   evoClusterCount: '자탄 수', evoClusterDmgMul: '자탄 피해', chainCount: '연쇄 수', chainRangePx: '연쇄 거리', chainDmgMul: '연쇄 감쇠',
   evoChainCountMul: '연쇄 배율', evoSplitCount: '갈래 수', evoSplitDmgMul: '갈래 피해', evoSplitRangePx: '갈래 거리',
@@ -322,15 +316,15 @@ export const PARAM_KO = {
   // 진화 파라미터 — 불리언은 «켜짐/꺼짐»이라 수치가 없다. desc 가 이미 그것을 말하므로 표기에서 뺀다.
   evoRampSec: '가속까지', evoRampFireRateMul: '가속 후 발사', evoBlastRadius: '폭발 반경',
   evoSecondaryDmgMul: '2차 피해', evoGuardBodies: '방패 공 수',
-  evoPullForce: '흡인력', evoChainCount: '연쇄', evoRadiusMul: '반경 배수',
+  evoPullForce: '흡인력', evoChainCount: '연쇄 수', evoRadiusMul: '반경 배수',   // ㊿-zq 체인 라이트닝의 연쇄 수와 같은 이름
   evoTrailDelaySec: '잔상 지연', evoTrailAnchor: '잔상 자리',
-  evoRing2Radius: '2단 링', evoActionSlowSec: '행동 감속',
+  evoRing2Radius: '2단 링', evoActionSlowSec: '사격 감속',
 };
 
 export const PARAM_EN = {
-  dmg: 'Damage', cooldownSec: 'Fire interval', count: 'Projectiles', spreadDeg: 'Spread',
+  dmg: 'Damage', cooldownSec: UI_EN['stat.attackInterval'], count: 'Projectiles', spreadDeg: 'Spread',
   burstCount: 'Burst', pierce: 'Pierce', hitCooldownSec: 'Re-hit interval',
-  projSpeed: 'Shot speed', projRadius: 'Shot size', lifetimeSec: 'Duration',
+  projSpeed: 'Bullet speed', projRadius: 'Bullet size', lifetimeSec: 'Duration',   // ㊿-zq 분류 칩 · 패시브의 「Bullet」과 같은 말
   rangePx: 'Range', beamWidthPx: 'Beam width', arcDeg: 'Fan angle', radius: 'Radius',
   blastRadius: 'Blast radius', intervalSec: 'Blast interval', telegraphSec: 'Warning',
   orbitRadius: 'Orbit radius', angularSpeedDegSec: 'Orbit speed', bodyCount: 'Orbs',
@@ -338,16 +332,16 @@ export const PARAM_EN = {
   turnRateDegSec: 'Turn rate', acquireRadius: 'Lock-on radius', retargetSec: 'Retarget',
   strikesPerVolley: 'Strikes', strikeIntervalSec: 'Strike interval', targetMode: 'Targeting',
   droneCount: 'Satellites', droneFireSec: 'Satellite interval', droneRangePx: 'Satellite range',
-  anchorOffsets: 'Formation', actionSlowSec: 'Action slow', slowSec: 'Slow', bounceLeft: 'Wall bounces',
+  anchorOffsets: 'Formation', actionSlowSec: 'Attack slow', slowSec: 'Slow', bounceLeft: 'Wall bounces',
   evoClusterCount: 'Bomblets', evoClusterDmgMul: 'Bomblet damage', chainCount: 'Chain jumps', chainRangePx: 'Chain range', chainDmgMul: 'Chain falloff',
   evoChainCountMul: 'Chain multiplier', evoSplitCount: 'Forks', evoSplitDmgMul: 'Fork damage', evoSplitRangePx: 'Fork range',
   evoMaxBalls: 'Max balls', launchDeg: 'Launch angle', ampPx: 'Spiral width', freqHz: 'Spiral speed', evoAmpMul: 'Spiral width ×', evoLifetimeMul: 'Duration ×',
   healCooldownSec: 'Recovery cooldown', slowMul: 'Zone speed',
   evoRampSec: 'Time to ramp', evoRampFireRateMul: 'Ramped fire rate', evoBlastRadius: 'Blast radius',
   evoSecondaryDmgMul: 'Secondary damage', evoGuardBodies: 'Shield orbs',
-  evoPullForce: 'Pull force', evoChainCount: 'Chain', evoRadiusMul: 'Radius ×',
+  evoPullForce: 'Pull force', evoChainCount: 'Chain jumps', evoRadiusMul: 'Radius ×',
   evoTrailDelaySec: 'Trail delay', evoTrailAnchor: 'Trail position',
-  evoRing2Radius: 'Second ring', evoActionSlowSec: 'Action slow',
+  evoRing2Radius: 'Second ring', evoActionSlowSec: 'Attack slow',
 };
 
 /** ㊿-r — 문자열 파라미터 값(조준 방식)의 이름. 없는 값은 원래 글자를 그대로 보인다. */
@@ -374,44 +368,44 @@ export const CONTENT_EN = {
   weapons: {
     forward: { name: 'Vulcan', desc: 'Fires straight ahead nonstop',
       evo: { name: 'Overdrive', desc: 'Fires faster the longer you go without getting hit' } },
-    fan: { name: 'Fan-Out', desc: 'Sprays a wide fan of shots ahead',
-      evo: { name: 'Flare Fan', desc: 'Shots burst in a small blast where they vanish' } },
+    fan: { name: 'Fan-Out', desc: 'Sprays a wide fan of bullets ahead',
+      evo: { name: 'Flare Fan', desc: 'Bullets burst in a small blast where they vanish' } },
     seeker: { name: 'Seeker', desc: 'Hunts down and hits the nearest enemy',
-      evo: { name: 'Swarm', desc: 'Shots pick separate targets and retarget on a kill' } },
+      evo: { name: 'Swarm', desc: 'Bullets pick separate targets and retarget on a kill' } },
     lance: { name: 'Lance', desc: 'Charges briefly, then pierces straight ahead',
       evo: { name: 'Railgun', desc: 'Pierces to the screen edge, skewering all in its path' } },
     orbit: { name: 'Orbit', desc: 'Orbs circle you and keep hitting anything they touch',
       evo: { name: 'Aegis', desc: 'One ringed orb erases enemy bullets it touches' } },
     aura: { name: 'Pulse Field', desc: 'Slows enemy bullets and grunts around you',
       evo: { name: 'Singularity', desc: 'Bullets and grunts crawl; small ones get pulled in' } },
-    boomerang: { name: 'Return', desc: 'Throws a piercing shot that flies back to you',
+    boomerang: { name: 'Return', desc: 'Throws a piercing bullet that flies back to you',
       evo: { name: 'Chain Return', desc: 'Visits nearby enemies on the way back' } },
-    barrage: { name: 'Barrage', desc: 'Shells rain down and slow the enemies they hit',
-      evo: { name: 'Orbital Strike', desc: 'Aims where enemies cluster, with wider blasts' } },
+    barrage: { name: 'Barrage', desc: 'Strikes rain down and slow the enemies they hit',
+      evo: { name: 'Orbital Strike', desc: 'Aims at enemy crowds, with wider blasts' } },
     drone: { name: 'Option', desc: 'Satellites follow you and fire',
       evo: { name: 'Phantom Squad', desc: 'One more satellite trails behind the formation' } },
-    nova: { name: 'Nova', desc: 'Now and then bursts around you, slowing enemy fire',
-      evo: { name: 'Supernova', desc: 'Blasts reach farther and slow enemy fire longer' } },
-    missile: { name: 'Missile', desc: 'Slow rockets explode on impact or when they expire',
+    nova: { name: 'Nova', desc: 'Now and then blasts the area around you, slowing enemy attacks',
+      evo: { name: 'Supernova', desc: 'Blasts reach farther and slow enemy attacks longer' } },
+    missile: { name: 'Missile', desc: 'Slow missiles explode on impact or when they expire',
       evo: { name: 'Cluster', desc: 'Blasts split into bomblets that explode again' } },
     chain: { name: 'Chain Lightning', desc: 'Lightning leaps from enemy to nearby enemy',
-      evo: { name: 'Storm', desc: 'Chains run twice as long and fork in two on super-effective hits' } },
-    beam: { name: 'Beam', desc: 'Keeps a laser locked on the nearest enemy',
-      evo: { name: 'Prism Beam', desc: 'Splits off its target to scorch nearby enemies' } },
+      evo: { name: 'Storm', desc: 'Chains run twice as long and fork in two on ×2 hits' } },
+    beam: { name: 'Beam', desc: 'Keeps a beam locked on the nearest enemy',
+      evo: { name: 'Prism Beam', desc: 'Forks off its target to scorch nearby enemies' } },
     pinball: { name: 'Pinball', desc: 'A heavy ball bounces off walls and lingers, hitting again and again',
       evo: { name: 'Multiball', desc: 'Splits off another ball at every wall bounce' } },
   },
   passives: {
-    overclock: { name: 'Overclock', desc: '[All] Shorter fire interval for every weapon' },
+    overclock: { name: 'Overclock', desc: '[All] Shorter attack interval for every weapon' },
     autoload: { name: 'Multi-Load', desc: '[Bullet] Bullet weapons fire +N projectiles' },
     coating: { name: 'Piercing Coat', desc: '[Bullet] Bullet weapons pierce +N (not Return, Missile, or Pinball)' },
     booster: { name: 'Booster', desc: '[Bullet] Bullets fly faster (Return also flies back faster)' },
     battery: { name: 'Long Battery', desc: '[Bullet] Bullets last +N% longer — they fly farther (Pinball bounces longer)' },
     highvolt: { name: 'High Voltage', desc: '[Beam] Beam weapons deal +N% damage' },
     lens: { name: 'Focus Lens', desc: '[Beam] Beam weapons get +N% width and range' },
-    coil: { name: 'Expansion Coil', desc: '[Area] Area weapons get +N% radius · also widens orb pickup range' },
+    coil: { name: 'Expansion Coil', desc: '[Area] Area weapons get +N% radius · also widens XP pickup range' },
     shockwave: { name: 'Shockwave', desc: '[Area] Area weapons deal +N% damage' },
-    orbitext: { name: 'Orbit Extender', desc: '[Orbit] Orbit weapons get +N% damage, orbit radius, and spin speed' },
+    orbitext: { name: 'Orbit Extender', desc: '[Orbit] Orbit weapons get +N% damage, orbit radius, and orbit speed' },
     bulkhead: { name: 'Reinforced Hull', desc: '[Ship] Max HP +N' },
     stabilizer: { name: 'Stabilizer', desc: '[Ship] Terrain effects (slow · inertia · heat) −N% (max level = immune)' },
     study: { name: 'Learning Circuit', desc: '[Ship] Gain more XP' },
@@ -447,7 +441,7 @@ export const CONTENT_EN = {
     autofire: { title: 'Auto attack',
       lines: ['Your ship attacks on its own — there is no fire button.', 'Destroy the 3 enemies ahead.'] },
     levelup: { title: 'Level up',
-      lines: ['Move so the XP that enemies leave behind falls inside the dotted circle, and you absorb it.',
+      lines: ["Move so the XP enemies drop falls inside the dotted circle — you'll absorb it.",
         'When you level up, pick a card to upgrade a weapon, add a new weapon, add a passive, or choose an element.'] },
     stance: { title: 'Switch elements',
       lines: ['Press Q W E R to switch elements and attack.', 'Use the matchup chart to hit enemies harder.'] },

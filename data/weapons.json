@@ -120,7 +120,7 @@
                      "requiresPassive": { "id": "shockwave", "level":2 } }
     },
     {
-      "id": "missile", "slotClass": "element", "class": "bullet", "family": "missile", "name": "미사일", "desc": "느린 로켓이 닿거나 사라지는 자리에서 터진다",
+      "id": "missile", "slotClass": "element", "class": "bullet", "family": "missile", "name": "미사일", "desc": "느린 미사일이 닿거나 사라지는 자리에서 터진다",
       "elementStampMode": "spawn",
       "base": { "dmg":3, "cooldownSec":1.30, "count":2, "projSpeed":170, "projRadius":6,
                 "lifetimeSec":2.2, "pierce":0, "hitCooldownSec":0.0, "targetMode":"forward",
@@ -143,7 +143,7 @@
                      "requiresPassive": { "id": "highvolt", "level":2 } }
     },
     {
-      "id": "beam", "slotClass": "element", "class": "beam", "family": "beam", "name": "빔", "desc": "가장 가까운 적에게 레이저를 계속 댄다",
+      "id": "beam", "slotClass": "element", "class": "beam", "family": "beam", "name": "빔", "desc": "가장 가까운 적에게 빔을 계속 댄다",
       "elementStampMode": "spawn",
       "base": { "dmg":1, "count":1, "pierce":0, "hitCooldownSec":0.14, "targetMode":"nearest",
                 "rangePx":320, "beamWidthPx":6 },

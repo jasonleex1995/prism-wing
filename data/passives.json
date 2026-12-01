@@ -5,7 +5,7 @@
             "beamDmgMul","beamAreaMul","areaMul","areaDmgMul","orbitMul",
             "maxHpAdd","terrainResist","xpGainMul","elementBonusMul"],
   "passives": [
-    { "id":"overclock",  "name":"오버클럭",     "desc":"[공용] 모든 무기의 발사 주기 단축",     "stat":"fireRateMul",     "values":[0.18,0.36,0.46] },
+    { "id":"overclock",  "name":"오버클럭",     "desc":"[공용] 모든 무기의 공격 주기 단축",     "stat":"fireRateMul",     "values":[0.18,0.36,0.46] },
 
     { "id":"autoload",   "name":"다중 장전",    "desc":"[탄] 탄 무기의 발사 수 +N",    "stat":"projCountAdd",    "values":[1,2,4] },
     { "id":"coating",    "name":"관통 코팅",    "desc":"[탄] 탄 무기의 관통 +N (리턴·미사일·핀볼 무효)",    "stat":"pierceAdd",       "values":[2,4,5] },
@@ -15,7 +15,7 @@
     { "id":"highvolt",   "name":"고압",         "desc":"[빔] 빔 무기의 피해 +N%",    "stat":"beamDmgMul",      "values":[0.40,0.78,1.00] },
     { "id":"lens",       "name":"집속 렌즈",    "desc":"[빔] 빔 무기의 폭·사거리 +N%",    "stat":"beamAreaMul",     "values":[0.21,0.41,0.50] },
 
-    { "id":"coil",       "name":"확장 코일",    "desc":"[범위] 범위 무기의 반경 +N% · 구슬을 끌어오는 반경도",    "stat":"areaMul",         "values":[0.25,0.44,0.54] },
+    { "id":"coil",       "name":"확장 코일",    "desc":"[범위] 범위 무기의 반경 +N% · 경험치를 끌어오는 반경도",    "stat":"areaMul",         "values":[0.25,0.44,0.54] },
     { "id":"shockwave",  "name":"충격파",       "desc":"[범위] 범위 무기의 피해 +N%",    "stat":"areaDmgMul",      "values":[0.27,0.51,0.64] },
 
     { "id":"orbitext",   "name":"궤도 확장",    "desc":"[궤도] 궤도 무기의 피해·궤도 반경·공전 속도 +N%",    "stat":"orbitMul",        "values":[0.33,0.64,0.80] },

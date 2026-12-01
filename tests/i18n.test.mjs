@@ -467,3 +467,79 @@ suite('i18n ⑤ — 영어 화면의 약속 (render.test 한국어 검사의 짝
     assert.eq(timeout.some((t) => t.startsWith('Clear time')), false, '사망엔 클리어 시간 없음');
   }));
 });
+
+// ─────────────────────────────────────────────────────────────────────────
+//  ⑥ 같은 뜻 한 이름 (㊿-zq) — 사용자가 받은 피드백(2026-12-01) 「같은 말, 두 이름: 무기 카드는 Attack interval,
+//    Overclock 카드는 Shorter fire interval」. 카드 · 패널 · 설명이 한 가지를 두 이름으로 부르면 여기서 걸린다(두 언어 모두).
+// ─────────────────────────────────────────────────────────────────────────
+suite('i18n ⑥ — 같은 뜻 한 이름 (㊿-zq)', () => {
+  for (const lang of I.LANGS) {
+    test(`오버클럭이 줄이는 값(rateKey) = 새 무기 카드 · 레벨업 줄 · 오버클럭 설명에서 같은 이름 — 오빗·빔·옵션·노바 포함 (${lang})`, inLang(lang, () => {
+      const d = loadData();
+      const name = I.t('stat.attackInterval');
+      let newCards = 0; let levelLines = 0;
+      for (const def of d.weapons.weapons) {
+        const hk = d.rules.passiveHooks[def.family];
+        const rk = hk && hk.rateKey ? hk.rateKey : null;
+        if (rk === null) continue;
+        const fresh = drawCard(mkW(), { category: 'newWeapon', key: 'x', weaponId: def.id, slot: 1, weight: 1 }).texts.map((r) => r.t);
+        assert.ok(fresh.some((t) => t.startsWith(`${name} `)), `${def.id}: 새 무기 카드에 「${name} …」 (${fresh.join(' | ')})`);
+        newCards += 1;
+        const j = def.levels.findIndex((l, i) => i >= 1 && l !== null && typeof l === 'object' && l[rk] !== undefined);
+        if (j < 0) continue;                                      // 그 키를 바꾸는 레벨 칸이 없는 무기
+        const w = mkW();
+        let si = w.slots.findIndex((s) => s.weaponId === def.id);
+        if (si < 0) si = giveWeapon(w, def.id);
+        w.slots[si].level = j;
+        w.slots[si].evolved = j >= WEAPON_EVOLVE_LEVEL;
+        const texts = drawCard(w, { category: 'weaponLevel', key: 'x', slot: si, weaponId: def.id, from: j, to: j + 1, isEvolution: j + 1 === WEAPON_EVOLVE_LEVEL, weight: 1 }).texts.map((r) => r.t);
+        assert.ok(texts.some((t) => t.startsWith(`${name} `) && t.includes('→')), `${def.id} Lv${j}→${j + 1}: 레벨업 줄도 「${name} a → b」 (${texts.filter((t) => t.includes('→')).join(' | ')})`);
+        levelLines += 1;
+      }
+      assert.gt(newCards, 10, `rateKey 가 있는 무기 ${newCards}종 (vacuous 아님)`);
+      assert.gt(levelLines, 5, `rateKey 를 바꾸는 레벨 칸 ${levelLines}개 (vacuous 아님)`);
+      const oc = d.passives.passives.find((p) => p.stat === 'fireRateMul');
+      assert.ok(I.passiveDesc(oc).toLowerCase().includes(name.toLowerCase()), `오버클럭 설명도 「${name}」 (${I.passiveDesc(oc)})`);
+    }));
+
+    test(`카드 · 패널 · 설명이 같은 말을 쓴다 — 보급 · 속성 투자 · 탄 · 공전 속도 · 적이 몰린 곳 · 포격 · 연쇄 수 · 노바 감속 · 경험치 · 미사일 · 빔 (${lang})`, inLang(lang, () => {
+      const d = loadData();
+      const low = (s) => String(s).toLowerCase();
+      const W = (id) => d.weapons.weapons.find((x) => x.id === id);
+      const P = (stat) => d.passives.passives.find((x) => x.stat === stat);
+      const f = d.meta.draft.fallback;
+      assert.eq(I.t('cat.resupply'), I.fallbackName(f), '보급 카드: 칩 = 제목');
+      assert.ok(low(I.t('panel.invest')).startsWith(low(I.t('cat.element'))), `속성 투자: 패널 「${I.t('panel.invest')}」 ⊃ 칩 「${I.t('cat.element')}」`);
+      for (const k of ['projSpeed', 'projRadius']) assert.ok(I.paramLabel(k).startsWith(I.t('class.bullet')), `플레이어 탄: ${k} 이름표 「${I.paramLabel(k)}」 = 분류 칩 「${I.t('class.bullet')}」의 말`);
+      assert.ok(low(I.passiveDesc(P('orbitMul'))).includes(low(I.paramLabel('angularSpeedDegSec'))), `궤도 확장 설명 ⊃ 「${I.paramLabel('angularSpeedDegSec')}」`);
+      assert.ok(low(I.evoDesc(W('barrage'))).includes(low(I.valueLabel('densest'))), `오비탈 스트라이크 설명 ⊃ 조준 값 「${I.valueLabel('densest')}」`);
+      const strike = I.paramLabel('strikesPerVolley').split(' ')[0];
+      assert.ok(low(I.weaponDesc(W('barrage'))).includes(low(strike)), `바라지 설명 ⊃ 「${strike}」(포격 수 이름표의 말)`);
+      assert.eq(I.paramLabel('evoChainCount'), I.paramLabel('chainCount'), '연쇄 횟수: 체인 리턴 = 체인 라이트닝');
+      const slowWord = lang === 'en' ? 'attack' : '사격';
+      assert.ok(low(I.paramLabel('evoActionSlowSec')).includes(slowWord) && low(I.weaponDesc(W('nova'))).includes(slowWord), `노바: 감속 이름표 · 설명이 같은 말 「${slowWord}」`);
+      const xp = lang === 'en' ? 'XP' : '경험치';
+      const tut = I.tutorialLines(d.tutorial.steps.find((s) => s.id === 'levelup')).join(' ');
+      assert.ok(I.passiveDesc(P('areaMul')).includes(xp) && tut.includes(xp), `경험치: 확장 코일 설명 · 튜토리얼이 같은 말 「${xp}」`);
+      for (const id of ['missile', 'beam']) assert.ok(low(I.weaponDesc(W(id))).includes(low(I.weaponName(W(id)))), `${id}: 설명이 무기 이름의 물건을 말한다(로켓 · 레이저가 아니다) — ${I.weaponDesc(W(id))}`);
+      if (lang === 'en') {
+        assert.ok(I.evoDesc(W('chain')).includes('×2') && !/super-effective/i.test(I.evoDesc(W('chain'))), '폭풍: 상성은 상성표와 같은 기호 ×2');
+        assert.ok(/\bforks?\b/i.test(I.evoDesc(W('beam'))) && I.paramLabel('evoSplitCount') === 'Forks', '프리즘 빔: 설명 · 이름표 = fork');
+        assert.ok(/\bblasts?\b/i.test(I.weaponDesc(W('nova'))) && I.paramLabel('intervalSec').startsWith('Blast'), '노바: 설명 · 이름표 = blast');
+        assert.ok(I.t('draft.hint').includes('←→ Cursor'), '드래프트 안내: ←→ = Cursor(기체 이동의 Move 와 갈린다)');
+      } else {
+        assert.ok(I.t('draft.hint').includes('←→ 커서'), '드래프트 안내: ←→ 커서');
+      }
+    }));
+
+    test(`튜토리얼 배율 줄의 속성 이름 = 속성 이름표 (각인 없는 무기 = 노말) (${lang})`, inLang(lang, () => {
+      const tw = mkTutorial();
+      tw.tut.i = 0;
+      const { ctx, rec } = recordingCtx();
+      drawTutorial(ctx, tw, pal(), tutorialStep(tw));
+      const line = rec.texts.map((r) => r.t).find((t) => t.includes('→') && t.includes('×'));
+      assert.ok(line !== undefined, '전제: 배율 줄이 그려졌다');
+      assert.ok(line.includes(I.elementName('normal')) && line.includes(I.elementName('grass')), `「${line}」 ⊃ 「${I.elementName('normal')}」 · 「${I.elementName('grass')}」`);
+    }));
+  }
+});
