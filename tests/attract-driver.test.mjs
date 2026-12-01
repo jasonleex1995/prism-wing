@@ -99,6 +99,8 @@ suite('attract/드라이버(main.js 부팅) §6.5 ㊿-s', () => {
     for (const line of o.dotStrings) {
       assert.deepEq(unknownChars(line), [], `「${line}」 — 도트 글자판에 없는 글자가 없다`);
     }
+    //   ㊿-zp 타이틀 맨 아래 제작 크레딧 — 소스 조각(S70 ⑥)만이 아니라 «실제로 그려진 문구»로도 본다
+    assert.ok(o.dotStrings.includes('PRESENTED BY JASON LEE'), `타이틀 크레딧 = 「PRESENTED BY JASON LEE」 (${o.dotStrings.filter((t) => t.startsWith('PRESENTED')).join(' | ')})`);
     assert.ok(o.escBackToTitle, '난이도 화면에서 Esc = 타이틀');
     const maxEnd = (d.meta.flow.themeBannerSec + d.stages.phase.mobPhaseSec) * 1000 * 1.35;
     assert.ok(o.naturalEndMs >= 0 && o.naturalEndMs <= maxEnd && o.naturalEndTitle,

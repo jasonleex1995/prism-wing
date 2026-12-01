@@ -1162,7 +1162,9 @@ async function boot() {
     //     기판이 저작권 줄을 화면 가장자리로 밀어낸 이유와 같다 — 떨어뜨리면 색을 새로 만들지 않아도 위계가 선다.
     //   ★ 새 토큰을 만들지 않는다 — 배율은 프롬프트와 같은 titlePromptScale, 색은 textDim 을 그대로 쓴다.
     //     값을 하나 더 만들면 rules.visual.dot 는 closed 집합이라 schema.mjs 와 정본 표까지 함께 움직인다(§9.3).
-    dotText(ctx, 'PRESENTED BY JXS STUDIO', view.logicalW / 2, view.logicalH - 44,
+    //   ★ ㊿-zp 사용자(2026-12-01) 「PRESENTED BY JXS Studio라고 되어있는 부분을 PRESENTED BY JASON LEE로 바꿔줄래?」
+    //     — 스튜디오가 아니라 만든 사람의 이름이다. 자리 · 배율 · 색은 그대로다(글자는 전부 도트판에 있다).
+    dotText(ctx, 'PRESENTED BY JASON LEE', view.logicalW / 2, view.logicalH - 44,
       d.titlePromptScale, pal.hud.textDim);
   }
   // ㊿ 사용자(2026-09-06): 「튜토리얼, 노멀, 하드, 헬 이렇게 구분」 — 디재스터 삭제.

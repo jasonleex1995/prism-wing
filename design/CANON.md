@@ -1184,15 +1184,18 @@ v1.2는 이 행을 **「보스 대형 패턴」**이라 썼는데 ★ **「대�
 | **스크롤 시계** | `main.js` 의 프레임 루프가 **상태로 갈라지기 전에** 한 번만 감는다(전 메뉴가 같은 속도). §10.1 갭 클램프(`loop.maxFrameGapMs`)를 그대로 써서 탭을 비웠다 돌아와도 순간이동하지 않는다 |
 | **새 값** | ★ **0개.** 속도는 `palette.bg.maxScrollSpeed`, 레이어는 `palette.bg.parallaxLayers`, 갭은 `loop.maxFrameGapMs` — 전부 이미 있던 값이다. 그래서 `data/*.json` · `schema.mjs` · 정본 표가 **한 줄도 안 움직인다** |
 
-- ★ **제작 크레딧 (㊿-zf)** — 타이틀 **맨 아래**(`logicalH − 44`)에 `PRESENTED BY JXS STUDIO` 한 줄.
+- ★ **제작 크레딧 (㊿-zf · ★ ㊿-zp 개정)** — 타이틀 **맨 아래**(`logicalH − 44`)에 ~~`PRESENTED BY JXS STUDIO`~~ → **`PRESENTED BY JASON LEE`** 한 줄.
   사용자: 「시작 화면에 Produced by JxS Studio 비슷한 느낌을 내고 싶어」 → 「PRESENTED BY JXS STUDIO로 차라리 가자!」.
+  ★ **v1.10 ㊿-zp** 사용자(2026-12-01) 「PRESENTED BY JXS Studio라고 되어있는 부분을 PRESENTED BY JASON LEE로 바꿔줄래?」 —
+  스튜디오 이름이 아니라 **만든 사람의 이름**이다. 자리 · 배율 · 색은 그대로다(새 토큰 0). 글자는 전부 도트판에 있다(대문자 · 빈칸).
   - **왜 맨 아래인가**: 프롬프트 바로 밑에 놓으면 같은 배율·같은 색이라 「START」와 시선을 다툰다.
     기판이 저작권 줄을 화면 가장자리로 밀어낸 이유와 같다 — **떨어뜨리면 색을 새로 만들지 않아도 위계가 선다.**
   - **새 토큰 0**: 배율은 프롬프트와 같은 `titlePromptScale`, 색은 `hud.textDim`. `rules.visual.dot` 는 closed 집합이라
     값을 하나 더 만들면 `schema.mjs` 와 정본 표가 함께 움직인다(§9.3).
-  - 소문자 `x` 는 쓸 수 없다 — 도트 폰트는 대문자뿐이다(§7.9.1). 그래서 `JxS` 가 아니라 **`JXS`** 다.
-  - **막는 곳 둘**: `S66` 이 `main.js` 의 도트 호출 문구를 소스에서 전수로 훑고,
-    `tests/attract-driver.test.mjs` 가 실제로 부팅해 **그려진 문구**에서 이 줄을 다시 본다.
+  - ~~소문자 `x` 는 쓸 수 없다 — 도트 폰트는 대문자뿐이다(§7.9.1). 그래서 `JxS` 가 아니라 **`JXS`** 다.~~
+    (㊿-zp 로 `JXS` 자체가 빠졌다. «대문자뿐»이라는 제약은 그대로다 — 이름도 `JASON LEE` 로 찍는다.)
+  - **막는 곳 셋**: `S66` 이 `main.js` 의 도트 호출 문구를 소스에서 전수로 훑고(판에 없는 글자), `S70` ⑥ 이 이 줄의 문구를 소스에서 보고,
+    `tests/attract-driver.test.mjs` 가 실제로 부팅해 **그려진 문구**에서 이 줄을 다시 본다(★ ㊿-zp — 그 검사는 글자판만 보고 이 줄 자체는 안 봤다. 이제 문구도 본다).
 
 - ★ **`prism-wing` 저장소** — 이 셋은 외부 공개용 배포 저장소(`github.com/jasonleex1995/prism-wing`, Cloudflare Pages)에서
   먼저 만들어졌고 v1.10 ㊿-zi 에서 이쪽으로 가져왔다. ~~**원본은 여기(`projects/nan2026`)다** — 정본·게이트·테스트가 여기 있다.

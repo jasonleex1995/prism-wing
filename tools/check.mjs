@@ -4546,9 +4546,9 @@ function S70_menuBackground() {
   if (!/bgScroll[\s\S]{0,200}?maxFrameGapMs/.test(code)) {
     V('S70', '메뉴 배경의 스크롤이 loop.maxFrameGapMs 클램프를 안 지난다 — 탭 복귀 시 배경이 순간이동한다 (§7.9.2 · §10.1)');
   }
-  //  ⑥ 제작 크레딧(㊿-zf) — 도트 폰트는 대문자뿐이라 JXS 여야 한다(§7.9.1)
-  if (!/dotText\(ctx, 'PRESENTED BY JXS STUDIO'/.test(code)) {
-    V('S70', "타이틀의 제작 크레딧 「PRESENTED BY JXS STUDIO」가 없다 (§7.9.2) — 소문자는 도트 폰트에 없다(§7.9.1)");
+  //  ⑥ 제작 크레딧(㊿-zf → ㊿-zp 「PRESENTED BY JASON LEE」) — 도트 폰트는 대문자뿐이다(§7.9.1)
+  if (!/dotText\(ctx, 'PRESENTED BY JASON LEE'/.test(code)) {
+    V('S70', "타이틀의 제작 크레딧 「PRESENTED BY JASON LEE」가 없다 (§7.9.2 ㊿-zp) — 소문자는 도트 폰트에 없다(§7.9.1)");
   }
   EX('S70', n);
 }
